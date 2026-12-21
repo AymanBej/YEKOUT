@@ -1,0 +1,46 @@
+@import "tailwindcss";
+
+/* Palette Yekout (voir le kit d'identité visuelle) */
+@theme {
+  --color-yk-principal: #4a6a8c;
+  --color-yk-nuit: #2c4058;
+  --color-yk-profond: #33506e;
+  --color-yk-moyen: #6f8faf;
+  --color-yk-cristal: #8aa6c2;
+  --color-yk-contour: #9db0c4;
+  --color-yk-secondaire: #5d728a;
+  --color-yk-glace: #dce6f0;
+  --color-yk-bordure: #d6e1ec;
+  --color-yk-doux: #e3ebf3;
+  --color-yk-ciel: #eef3f8;
+
+  --font-titre: "Cormorant Garamond", Georgia, serif;
+  --font-texte: "Inter", Arial, sans-serif;
+  --font-arabe: "Amiri", serif;
+}
+
+html {
+  background: var(--color-yk-ciel);
+  color: var(--color-yk-nuit);
+}
+
+body {
+  font-family: var(--font-texte);
+  min-height: 100vh;
+}
+
+/* En arabe, on bascule sur la police Amiri pour tout le texte */
+/* La police arabe paraît plus petite : on agrandit légèrement le texte */
+html[dir="rtl"] {
+  font-size: 17px;
+}
+
+[dir="rtl"] body,
+[dir="rtl"] .font-titre {
+  font-family: var(--font-arabe);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-yk-principal);
+  outline-offset: 2px;
+}

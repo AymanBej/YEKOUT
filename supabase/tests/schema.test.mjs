@@ -1,0 +1,140 @@
+// Test automatique du schéma : une base PostgreSQL en mémoire simule Supabase.
+// Lancer avec :  npm run test:db
+import { PGlite } from "@electric-sql/pglite";
+import { readFileSync } from "fs";
+
+const db = new PGlite();
+const q = async (sql, params) => (await db.query(sql, params)).rows;
+const ok = (cond, msg) => { console.log((cond ? "PASS " : "FAIL ") + msg); if (!cond) process.exitCode = 1; };
+const expectErr = async (fn, re, msg) => {
+  try { await fn(); ok(false, msg + " (aucune erreur)"); }
+  catch (e) { ok(re.test(e.message), msg + " → " + e.message); }
+};
+
+// --- Stubs Supabase (auth, storage, rôles) ---
+await db.exec(`
+  create role anon nologin; create role authenticated nologin;
+  create schema auth; create schema storage;
+  create table auth.users (id uuid primary key, email text);
+  create function auth.uid() returns uuid language sql stable as
+    $$ select nullif(current_setting('request.jwt.sub', true), '')::uuid $$;
+  create table storage.buckets (id text primary key, name text, public boolean);
+  create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text);
+  alter table storage.objects enable row level security;
+  grant usage on schema public, auth, storage to anon, authenticated;
+  grant execute on function auth.uid() to anon, authenticated;
+`);
+
+try { await db.exec(readFileSync(new URL("../schema.sql", import.meta.url), "utf8")); } catch (e) { console.log("ERREUR SCHEMA:", e.message, e.where || ""); process.exit(1); }
+console.log("Schéma chargé sans erreur.");
+
+await db.exec(`
+  grant select, insert, update, delete on all tables in schema public to anon, authenticated;
+  grant usage on all sequences in schema public to anon, authenticated;
+  grant select, insert on storage.objects to anon, authenticated;
+`);
+
+const ADMIN = "11111111-1111-1111-1111-111111111111";
+const OTHER = "22222222-2222-2222-2222-222222222222";
+await db.exec(`insert into auth.users values ('${ADMIN}','admin@yk.tn'),('${OTHER}','autre@yk.tn');
+  insert into public.admins (user_id) select id from auth.users where email='admin@yk.tn';`);
+
+const as = async (role, sub, fn) => {
+  await db.exec(`set role ${role}; select set_config('request.jwt.sub', '${sub ?? ""}', false);`);
+  try { return await fn(); } finally { await db.exec(`reset role; select set_config('request.jwt.sub','',false);`); }
+};
+
+// Produits de test (en admin)
+const prods = await as("authenticated", ADMIN, async () => {
+  const cat = (await q(`select id from categories where slug='oiseaux'`))[0].id;
+  await q(`insert into products (slug, category_id, name_fr, price, stock, is_unique) values
+     ('perroquet', $1, 'Broche perroquet', 85, 1, true),
+     ('grenade',   $1, 'Broche grenade',   60, 3, false),
+     ('cachee',    $1, 'Broche cachée',    50, 2, false)`, [cat]);
+  await q(`update products set status='masque' where slug='cachee'`);
+  await q(`insert into promo_codes (code, type, value, min_order) values ('AID10','pourcentage',10,50)`);
+  await q(`update settings set alert_email='alerte@yk.tn', free_shipping_threshold=200 where id=1`);
+  return Object.fromEntries((await q(`select slug, id from products`)).map(r => [r.slug, r.id]));
+});
+ok(Object.keys(prods).length === 3, "l'admin peut créer des produits");
+
+// --- Visiteur ---
+await as("anon", null, async () => {
+  const visible = await q(`select slug from products order by slug`);
+  ok(visible.map(r => r.slug).join(",") === "grenade,perroquet", "visiteur : voit les produits visibles, pas les masqués");
+  await expectErr(() => q(`update products set price=1 where slug='grenade'`).then(async () => {
+    const p = await q(`select price from products where slug='grenade'`);
+    if (Number(p[0].price) === 1) throw new Error("prix modifié !"); else throw new Error("0 ligne modifiée (RLS)");
+  }), /0 ligne/, "visiteur : ne peut pas modifier un prix");
+  ok((await q(`select * from orders`)).length === 0, "visiteur : ne voit aucune commande");
+  ok((await q(`select * from settings`)).length === 0, "visiteur : ne voit pas les paramètres privés");
+  const pub = (await q(`select get_public_settings() s`))[0].s;
+  ok(!("alert_email" in pub) && Number(pub.freeShippingThreshold) === 200, "visiteur : paramètres publics sans l'email");
+  const pr = (await q(`select validate_promo('aid10', 100) r`))[0].r;
+  ok(pr.valid === true && Number(pr.discount) === 10, "code promo AID10 : 10 % de 100 = 10");
+  ok((await q(`select is_admin() a`))[0].a === false, "visiteur : is_admin() = false");
+  await expectErr(() => q(`select admin_dashboard_stats()`), /FORBIDDEN/, "visiteur : stats admin refusées");
+
+  // Commande : le navigateur tente d'envoyer un faux prix → ignoré
+  const r = (await q(`select create_order($1::jsonb) r`, [JSON.stringify({
+    customer_name: "Sarra Ben Ali", customer_phone: "+216 22 333 444", governorate: "sfax",
+    address: "Route de Tunis km 5", locale: "ar", promo_code: "aid10",
+    items: [{ product_id: prods.perroquet, quantity: 1, price: 1 }, { product_id: prods.grenade, quantity: 2 }],
+  })]))[0].r;
+  ok(r.number === "YK-0001", "commande créée avec le numéro YK-0001");
+  ok(Number(r.subtotal) === 205 && Number(r.discount) === 20.5 && Number(r.shipping_fee) === 0 && Number(r.total) === 184.5,
+     `totaux recalculés par la base (205 - 20,5 + livraison offerte = 184,5) → ${JSON.stringify(r)}`);
+
+  await expectErr(() => q(`select create_order($1::jsonb)`, [JSON.stringify({
+    customer_name: "Test", customer_phone: "22333444", governorate: "sfax", address: "Adresse test",
+    items: [{ product_id: prods.perroquet, quantity: 1 }] })]), /OUT_OF_STOCK/, "pièce unique déjà vendue : refusée");
+  await expectErr(() => q(`select create_order($1::jsonb)`, [JSON.stringify({
+    customer_name: "Test", customer_phone: "22333444", governorate: "sfax", address: "Adresse test",
+    items: [{ product_id: prods.cachee, quantity: 1 }] })]), /PRODUCT_NOT_FOUND/, "produit masqué : refusé");
+  await expectErr(() => q(`select create_order($1::jsonb)`, [JSON.stringify({
+    customer_name: "Test", customer_phone: "22333444", governorate: "paris", address: "Adresse test",
+    items: [{ product_id: prods.grenade, quantity: 1 }] })]), /INVALID_GOVERNORATE/, "gouvernorat inconnu : refusé");
+  await expectErr(() => q(`select create_order($1::jsonb)`, [JSON.stringify({
+    customer_name: "Test", customer_phone: "22333444", governorate: "sfax", address: "Adresse test", source: "instagram",
+    items: [] })]), /EMPTY_CART/, "panier vide : refusé");
+
+  const tr = (await q(`select track_order('yk-0001', '22 333 444') t`))[0].t;
+  ok(tr && tr.status === "nouvelle", "suivi avec le téléphone sans indicatif : OK");
+  ok((await q(`select track_order('yk-0001', '99 999 999') t`))[0].t === null, "suivi avec un mauvais téléphone : rien");
+  const tr2 = (await q(`select track_order('yk-0001', '+216 22 333 444') t`))[0].t;
+  ok(tr2 && tr2.status === "nouvelle" && tr2.items.length === 2, "suivi avec numéro + bon téléphone : OK");
+
+  await q(`insert into custom_requests (name, phone, description) values ('Amel','+216 98 765 432','Une broche hirondelle bleue')`);
+  ok((await q(`select * from custom_requests`)).length === 0, "visiteur : envoie une demande sur mesure mais ne peut pas les lire");
+  await q(`insert into reviews (customer_name, rating, comment) values ('Amel', 5, 'Magnifique')`);
+  ok((await q(`select * from reviews`)).length === 0, "avis non validé : invisible");
+});
+
+// --- Autre compte connecté, non admin ---
+await as("authenticated", OTHER, async () => {
+  ok((await q(`select is_admin() a`))[0].a === false, "compte non admin : is_admin() = false");
+  ok((await q(`select * from orders`)).length === 0, "compte non admin : ne voit aucune commande");
+});
+
+// --- Admin ---
+await as("authenticated", ADMIN, async () => {
+  const st = (await q(`select admin_dashboard_stats() s`))[0].s;
+  ok(st.newOrders === 1 && Number(st.revenue) === 184.5 && st.products === 2,
+     `admin : stats du tableau de bord ${JSON.stringify(st)}`);
+  const p = await q(`select slug, stock, status from products where slug in ('perroquet','grenade') order by slug`);
+  ok(p[0].stock === 1 && p[1].stock === 0 && p[1].status === "epuise", "stock réservé, pièce unique passée en « épuisé »");
+  await q(`update orders set status='confirmee' where number='YK-0001'`);
+  await q(`update orders set status='annulee' where number='YK-0001'`);
+  const p2 = await q(`select slug, stock, status from products where slug in ('perroquet','grenade') order by slug`);
+  ok(p2[0].stock === 3 && p2[1].stock === 1 && p2[1].status === "disponible", "annulation : stock remis en vente");
+  const h = await q(`select new_status from order_status_history h join orders o on o.id=h.order_id order by h.id`);
+  ok(h.map(x => x.new_status).join(">") === "nouvelle>confirmee>annulee", "historique des états enregistré");
+  const man = (await q(`select create_order($1::jsonb) r`, [JSON.stringify({
+    customer_name: "Cliente Instagram", customer_phone: "50111222", address: "Sfax centre ville",
+    source: "instagram", items: [{ product_id: prods.cachee, quantity: 1 }] })]))[0].r;
+  ok(man.number === "YK-0002", "admin : ajout manuel d'une commande (source Instagram)");
+  ok((await q(`select source from orders where number='YK-0002'`))[0].source === "instagram", "source enregistrée");
+  ok((await q(`select * from custom_requests`)).length === 1 && (await q(`select * from reviews`)).length === 1,
+     "admin : voit les demandes sur mesure et les avis à valider");
+});
+console.log(process.exitCode ? "\nDES TESTS ONT ÉCHOUÉ" : "\nTous les tests sont passés.");

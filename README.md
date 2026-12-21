@@ -1,0 +1,111 @@
+# Yekout ياقوت — Boutique en ligne
+
+Broches brodées main en cristal, perles et sequins · Sfax, Tunisie.
+
+Site en **français, anglais et arabe**, avec un **espace admin** pour gérer le catalogue et les commandes.
+
+| Partie | Technologie |
+|---|---|
+| Site + espace admin | Next.js (export statique) + Tailwind CSS |
+| Base de données, connexion admin, photos | Supabase (PostgreSQL) |
+| Hébergement | Cloudflare Pages |
+
+---
+
+## Avancement
+
+- [x] **Étape 1** — Base de données complète, sécurité, connexion admin, 3 langues
+- [ ] Étape 2 — Admin produits (catégories, photos, stock)
+- [ ] Étape 3 — Site client (accueil, catalogue, fiche produit, panier, commande)
+- [ ] Étape 4 — Admin commandes (tableau de bord, états, ajout manuel, export, alertes email)
+- [ ] Étape 5 — Suivi de commande, sur mesure, avis, codes promo
+- [ ] Étape 6 — Finitions, confidentialité, référencement, mise en ligne
+
+---
+
+## Mise en place (étape 1)
+
+### 1. Créer la base de données (Supabase)
+
+1. Créez un compte gratuit sur <https://supabase.com> puis **New project** :
+   - nom : `yekout`
+   - mot de passe de la base : choisissez-en un solide et **gardez-le pour vous**
+   - région : une région en **Europe** (la plus proche de la Tunisie)
+2. Dans le projet : **SQL Editor → New query**, collez **tout** le fichier
+   [`supabase/schema.sql`](supabase/schema.sql), puis cliquez sur **Run**.
+   Vous devez voir « Success ».
+
+### 2. Créer votre compte admin
+
+1. **Authentication → Users → Add user → Create new user** : votre email + un mot de passe,
+   en cochant **Auto Confirm User**.
+2. Retournez dans **SQL Editor**, et exécutez (avec **votre** email) :
+
+   ```sql
+   insert into public.admins (user_id)
+   select id from auth.users where email = 'votre-email@exemple.com';
+   ```
+
+3. **Important :** fermez les inscriptions publiques, pour que personne d'autre ne puisse
+   créer de compte : **Authentication → Sign In / Providers → désactivez « Allow new users to sign up »**.
+
+### 3. Récupérer les deux valeurs publiques
+
+Dans Supabase : **Project Settings → API** (ou le bouton **Connect**) :
+
+- **Project URL** → `NEXT_PUBLIC_SUPABASE_URL`
+- **Publishable key** (ou **anon public**) → `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+
+> ⚠️ Ne partagez et ne copiez jamais la clé **secret / service_role**, ni le mot de passe de la base.
+
+### 4. Mettre le site en ligne (Cloudflare Pages)
+
+1. Créez un compte gratuit sur <https://dash.cloudflare.com>.
+2. **Workers & Pages → Create → Pages → Connect to Git**, choisissez ce dépôt GitHub.
+3. Réglages de construction :
+   - Framework preset : **Next.js (Static HTML Export)** (ou « None »)
+   - Build command : `npm run build`
+   - Build output directory : `out`
+4. **Environment variables** : ajoutez les deux valeurs de l'étape 3
+   (`NEXT_PUBLIC_SUPABASE_URL` et `NEXT_PUBLIC_SUPABASE_ANON_KEY`), plus `NODE_VERSION` = `22`.
+5. **Save and Deploy**. Le site sera en ligne sur `https://<nom-du-projet>.pages.dev`.
+
+Ensuite, **chaque modification envoyée sur GitHub met le site à jour automatiquement.**
+
+### 5. Tester l'étape 1
+
+- `https://<votre-site>.pages.dev/fr/admin/` → page de connexion → connectez-vous → tableau de bord.
+- Mauvais mot de passe → refusé.
+- Les boutons **FR / EN / عربي** changent la langue (l'arabe s'affiche de droite à gauche).
+
+---
+
+## Pour les développeurs
+
+```bash
+npm install
+cp .env.example .env.local   # puis remplir les deux valeurs
+npm run dev                  # http://localhost:3000
+npm run build                # génère le site statique dans out/
+npm run test:db              # teste le schéma SQL (sécurité, commandes, stock)
+```
+
+### Organisation
+
+```
+src/app/[locale]/            pages par langue (fr, en, ar)
+src/app/[locale]/admin/      espace admin (protégé)
+src/components/              logo, sélecteur de langue, garde admin
+src/lib/i18n.ts              textes en 3 langues
+src/lib/supabase.ts          connexion à Supabase
+supabase/schema.sql          toute la base : tables, sécurité, fonctions
+supabase/tests/              tests automatiques du schéma
+```
+
+### Sécurité (résumé)
+
+- Les visiteurs **lisent** le catalogue visible et **créent** des commandes uniquement via la fonction
+  `create_order`, qui **recalcule les prix, la livraison et la réduction** dans la base et **réserve le stock**.
+- Les commandes, codes promo, paramètres privés et demandes sur mesure ne sont lisibles **que par l'admin**
+  (règles RLS + fonction `is_admin()`).
+- Le suivi de commande demande le **numéro de commande + le téléphone** du client.
