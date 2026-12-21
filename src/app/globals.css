@@ -44,3 +44,9 @@ html[dir="rtl"] {
   outline: 2px solid var(--color-yk-principal);
   outline-offset: 2px;
 }
+
+@media print {
+  body {
+    background: #fff;
+  }
+}

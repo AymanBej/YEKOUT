@@ -17,7 +17,7 @@ Site en **français, anglais et arabe**, avec un **espace admin** pour gérer le
 - [x] **Étape 1** — Base de données complète, sécurité, connexion admin, 3 langues
 - [x] **Étape 2** — Admin produits (catégories, photos, stock, 3 langues)
 - [x] **Étape 3** — Site client (accueil, collection, fiche produit, panier, commande, confirmation)
-- [ ] Étape 4 — Admin commandes (tableau de bord, états, ajout manuel, export, alertes email)
+- [x] **Étape 4** — Admin commandes (états, fiche, bon imprimable, ajout manuel, export Excel, paramètres, alertes email, anti-robots)
 - [ ] Étape 5 — Suivi de commande, sur mesure, avis, codes promo
 - [ ] Étape 6 — Finitions, confidentialité, référencement, mise en ligne
 
@@ -92,6 +92,20 @@ Quand une étape ajoute un fichier dans `supabase/migrations/`, exécutez-le dan
 |---|---|---|
 | `002_details_produits.sql` | 2 | Matières (3 langues) et dimensions des produits |
 | `003_reglages_boutique.sql` | 3 | WhatsApp, Instagram, livraison 7 DT, catégorie Papillons, garde-fou « prix à 0 » |
+| `004_commandes.sql` | 4 | Liste des emails d'alerte, compteurs de commandes |
+
+## Alertes email et anti-robots (étape 4)
+
+Le site fonctionne sans cette partie ; elle ajoute l'email « nouvelle commande » et la protection anti-robots.
+Le guide pas à pas est dans `INSTALLATION-ETAPE-4.md`. En résumé :
+
+1. **Supabase → Edge Functions → Deploy a new function → Via Editor**, nom `passer-commande`,
+   coller `supabase/functions/passer-commande/index.ts`, puis désactiver **Verify JWT**.
+2. **Secrets** de la fonction : `RESEND_API_KEY` (et `TURNSTILE_SECRET` quand Turnstile est créé).
+3. **Cloudflare → Turnstile** : créer un widget, mettre la *Site Key* dans la variable de build
+   `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, et la *Secret Key* dans le secret `TURNSTILE_SECRET` de Supabase.
+4. Quand tout marche : exécuter `supabase/securite/verrouiller_commandes.sql` (les commandes passent
+   alors obligatoirement par la vérification anti-robots). Pour revenir en arrière : `deverrouiller_commandes.sql`.
 
 ## Pour les développeurs
 

@@ -146,4 +146,35 @@ await as("authenticated", ADMIN, async () => {
   ok((await q(`select * from custom_requests`)).length === 1 && (await q(`select * from reviews`)).length === 1,
      "admin : voit les demandes sur mesure et les avis à valider");
 });
+
+// --- Étape 4 : compteurs, emails d'alerte, verrouillage ---
+await db.exec(`create role service_role nologin; grant usage on schema public to service_role;`);
+await as("authenticated", ADMIN, async () => {
+  const c = (await q(`select admin_order_counts() c`))[0].c;
+  ok(c.annulee === 1 && c.nouvelle === 1, "admin : compteurs par état " + JSON.stringify(c));
+  const s = (await q(`select alert_emails from settings where id=1`))[0].alert_emails;
+  ok(Array.isArray(s) && s[0] === "yekout.mimi@gmail.com", "email d'alerte enregistré");
+});
+await as("anon", null, async () => {
+  await expectErr(() => q(`select admin_order_counts()`), /FORBIDDEN|permission/, "visiteur : compteurs refusés");
+});
+await db.exec(readFileSync(new URL("../securite/verrouiller_commandes.sql", import.meta.url), "utf8"));
+await as("anon", null, async () => {
+  await expectErr(() => q(`select create_order($1::jsonb)`, [JSON.stringify({
+    customer_name: "Robot", customer_phone: "22333444", governorate: "sfax", address: "Adresse test",
+    items: [{ product_id: prods.grenade, quantity: 1 }] })]), /permission denied/, "verrouillé : un visiteur ne peut plus créer de commande directement");
+});
+await as("authenticated", ADMIN, async () => {
+  const r = (await q(`select create_order($1::jsonb) r`, [JSON.stringify({
+    customer_name: "Cliente téléphone", customer_phone: "50111222", address: "Sfax centre ville", source: "telephone",
+    items: [{ product_id: prods.grenade, quantity: 1 }] })]))[0].r;
+  ok(/^YK-/.test(r.number), "verrouillé : l'admin peut toujours ajouter une commande");
+});
+await db.exec(readFileSync(new URL("../securite/deverrouiller_commandes.sql", import.meta.url), "utf8"));
+await as("anon", null, async () => {
+  const r = (await q(`select create_order($1::jsonb) r`, [JSON.stringify({
+    customer_name: "Cliente", customer_phone: "22333444", governorate: "sfax", address: "Adresse test",
+    items: [{ product_id: prods.grenade, quantity: 1 }] })]))[0].r;
+  ok(/^YK-/.test(r.number), "déverrouillé : le visiteur peut de nouveau commander");
+});
 console.log(process.exitCode ? "\nDES TESTS ONT ÉCHOUÉ" : "\nTous les tests sont passés.");

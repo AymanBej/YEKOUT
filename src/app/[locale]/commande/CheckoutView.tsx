@@ -7,6 +7,8 @@ import type { Locale } from "@/lib/i18n";
 import { canOrder, collectionHref, fetchProducts, fetchShippingRates, maxQuantity, money, tr, type ShippingRate } from "@/lib/shop";
 import { getShopText } from "@/lib/shopText";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
+import { placeOrder, TURNSTILE_SITE_KEY } from "@/lib/order";
+import { Turnstile } from "@/components/shop/Turnstile";
 
 type Fields = { name: string; phone: string; governorate: string; city: string; address: string; note: string; website: string };
 type Errors = Partial<Record<keyof Fields, string>>;
@@ -26,6 +28,8 @@ export function CheckoutView({ locale }: { locale: Locale }) {
   const [notice, setNotice] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [checked, setChecked] = useState(false);
+  const [captcha, setCaptcha] = useState("");
+  const [captchaKey, setCaptchaKey] = useState(0); // change → nouvelle vérification
 
   // Charge les gouvernorats et vérifie le panier (prix et stock à jour)
   useEffect(() => {
@@ -107,9 +111,13 @@ export function CheckoutView({ locale }: { locale: Locale }) {
     setNotice(null);
     if (fields.website) return; // champ invisible rempli : robot
     if (shop.lines.length === 0 || !validate()) return;
+    if (TURNSTILE_SITE_KEY && !captcha) {
+      setNotice(t.errCaptchaWait);
+      return;
+    }
     setSending(true);
-    const { data, error } = await getSupabase().rpc("create_order", {
-      p_order: {
+    const { data, error } = await placeOrder(
+      {
         customer_name: fields.name.trim(),
         customer_phone: fields.phone,
         governorate: fields.governorate,
@@ -120,11 +128,14 @@ export function CheckoutView({ locale }: { locale: Locale }) {
         promo_code: promoMsg?.ok ? promo.trim() : "",
         items: shop.lines.map((l) => ({ product_id: l.productId, quantity: l.quantity })),
       },
-    });
+      captcha,
+    );
     setSending(false);
 
     if (error) {
-      const msg = error.message || "";
+      const msg = error;
+      setCaptcha("");
+      setCaptchaKey((k) => k + 1); // un jeton anti-robots ne sert qu'une fois
       const sold = msg.match(/OUT_OF_STOCK:([0-9a-f-]{36})/i);
       if (sold) {
         const line = shop.lines.find((l) => l.productId === sold[1]);
@@ -133,6 +144,8 @@ export function CheckoutView({ locale }: { locale: Locale }) {
       } else if (msg.includes("PRODUCT_NOT_FOUND")) {
         setChecked(false); // revérifie le panier
         setNotice(t.errUnavailable);
+      } else if (msg === "CAPTCHA") {
+        setNotice(t.errCaptcha);
       } else {
         setNotice(t.errGeneric);
       }
@@ -140,7 +153,7 @@ export function CheckoutView({ locale }: { locale: Locale }) {
       return;
     }
 
-    const order = data as { number: string; total: number };
+    const order = data!;
     try {
       window.sessionStorage.setItem(
         "yk-last-order",
@@ -267,6 +280,10 @@ export function CheckoutView({ locale }: { locale: Locale }) {
             <Icon name="card" className="h-5 w-5 shrink-0 text-yk-profond" />
             <span><strong>{t.codTitle}</strong> {t.codText}</span>
           </p>
+
+          {TURNSTILE_SITE_KEY && (
+            <Turnstile key={captchaKey} siteKey={TURNSTILE_SITE_KEY} locale={locale} onToken={setCaptcha} />
+          )}
 
           <button type="submit" disabled={sending}
             className="min-h-14 rounded-full bg-yk-principal text-base font-semibold text-white shadow-[0_8px_20px_rgba(74,106,140,0.3)] hover:bg-yk-profond disabled:opacity-70">

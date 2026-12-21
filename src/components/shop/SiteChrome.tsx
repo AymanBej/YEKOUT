@@ -30,7 +30,7 @@ export function SiteChrome({ locale, children }: { locale: Locale; children: Rea
   if (isAdmin) {
     return (
       <div className="flex min-h-screen flex-col">
-        <header className="border-b border-yk-bordure bg-yk-ciel/90">
+        <header className="border-b border-yk-bordure bg-yk-ciel/90 print:hidden">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3">
             <a href={`/${locale}/`} aria-label="Yekout">
               <Logo />

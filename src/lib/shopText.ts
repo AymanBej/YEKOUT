@@ -99,6 +99,8 @@ const fr = {
     errSold: (name: string) => `« ${name} » vient d'être vendue et a été retirée de votre panier. Désolées !`,
     errUnavailable: "Un article de votre panier n'est plus disponible : il a été retiré.",
     errGeneric: "La commande n'a pas pu être envoyée. Vérifiez votre connexion et réessayez.",
+    errCaptcha: "La vérification de sécurité a échoué. Réessayez dans un instant.",
+    errCaptchaWait: "Vérification de sécurité en cours… réessayez dans une seconde.",
     emptyCart: "Votre panier est vide.",
   },
   thanks: {
@@ -212,6 +214,8 @@ const en: ShopText = {
     errSold: (name: string) => `“${name}” has just been sold and was removed from your cart. Sorry!`,
     errUnavailable: "An item in your cart is no longer available: it has been removed.",
     errGeneric: "Your order could not be sent. Check your connection and try again.",
+    errCaptcha: "The security check failed. Please try again in a moment.",
+    errCaptchaWait: "Security check in progress… please try again in a second.",
     emptyCart: "Your cart is empty.",
   },
   thanks: {
@@ -323,6 +327,8 @@ const ar: ShopText = {
     errSold: (name: string) => `«${name}» بيعت للتو وأُزيلت من سلّتك. نعتذر!`,
     errUnavailable: "إحدى القطع في سلّتك لم تعد متوفرة وقد أُزيلت.",
     errGeneric: "تعذّر إرسال الطلب. تحقّقي من الاتصال وأعيدي المحاولة.",
+    errCaptcha: "فشل التحقّق الأمني. أعيدي المحاولة بعد لحظة.",
+    errCaptchaWait: "التحقّق الأمني جارٍ… أعيدي المحاولة بعد ثانية.",
     emptyCart: "سلّتك فارغة.",
   },
   thanks: {

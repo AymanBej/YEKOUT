@@ -139,7 +139,8 @@ create table public.promo_codes (
 
 create table public.settings (
   id                      int primary key default 1 check (id = 1),  -- une seule ligne
-  alert_email             text,          -- reçoit les alertes de nouvelles commandes (privé)
+  alert_email             text,          -- (ancien champ, remplacé par alert_emails)
+  alert_emails            text[] not null default '{}',  -- reçoivent les alertes de commande (privé)
   whatsapp                text,          -- ex. 21612345678
   instagram               text,          -- ex. yekout.tn
   free_shipping_threshold numeric(10, 3) check (free_shipping_threshold is null or free_shipping_threshold >= 0),
@@ -646,6 +647,22 @@ begin
 end;
 $$;
 
+-- Nombre de commandes par état (menu et onglets de l'admin)
+create or replace function public.admin_order_counts()
+returns json
+language plpgsql stable security definer
+set search_path = public
+as $$
+begin
+  if not public.is_admin() then
+    raise exception 'FORBIDDEN' using errcode = '42501';
+  end if;
+  return coalesce(
+    (select json_object_agg(status, n) from (select status, count(*) as n from public.orders group by status) s),
+    '{}'::json);
+end;
+$$;
+
 -- Droits d'exécution des fonctions
 revoke execute on function public.compute_promo_discount(text, numeric) from public, anon, authenticated;
 revoke execute on function public.on_order_status_change() from public, anon, authenticated;
@@ -655,6 +672,8 @@ grant execute on function public.validate_promo(text, numeric) to anon, authenti
 grant execute on function public.create_order(jsonb) to anon, authenticated;
 grant execute on function public.track_order(text, text) to anon, authenticated;
 grant execute on function public.admin_dashboard_stats() to authenticated;
+revoke execute on function public.admin_order_counts() from public, anon;
+grant execute on function public.admin_order_counts() to authenticated;
 
 -- =====================================================================
 --  STOCKAGE DES PHOTOS

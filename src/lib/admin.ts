@@ -136,3 +136,155 @@ export function errorText(err: unknown): string {
   if (message.toLowerCase().includes("fetch")) return "Connexion impossible. Vérifiez votre accès à internet.";
   return message;
 }
+
+// ---------------------------------------------------------------------
+// Commandes
+// ---------------------------------------------------------------------
+export type OrderStatus = "nouvelle" | "confirmee" | "en_preparation" | "expediee" | "livree" | "annulee";
+export type OrderSource = "site" | "instagram" | "whatsapp" | "telephone" | "autre";
+
+export type OrderItem = {
+  id: string;
+  product_id: string | null;
+  product_name: string;
+  unit_price: number;
+  quantity: number;
+  line_total: number;
+};
+
+export type Order = {
+  id: string;
+  number: string;
+  status: OrderStatus;
+  source: OrderSource;
+  customer_name: string;
+  customer_phone: string;
+  customer_email: string | null;
+  governorate: string | null;
+  city: string | null;
+  address: string;
+  note: string | null;
+  admin_note: string | null;
+  locale: "fr" | "en" | "ar";
+  subtotal: number;
+  shipping_fee: number;
+  discount: number;
+  total: number;
+  promo_code: string | null;
+  created_at: string;
+  updated_at: string;
+  order_items?: OrderItem[];
+  shipping_rates?: { name_fr: string } | null;
+};
+
+export type StatusEvent = {
+  id: number;
+  old_status: OrderStatus | null;
+  new_status: OrderStatus;
+  changed_by: string | null;
+  created_at: string;
+};
+
+export const ORDER_STATUSES: OrderStatus[] = ["nouvelle", "confirmee", "en_preparation", "expediee", "livree", "annulee"];
+
+export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
+  nouvelle: "Nouvelle",
+  confirmee: "Confirmée",
+  en_preparation: "En préparation",
+  expediee: "Expédiée",
+  livree: "Livrée",
+  annulee: "Annulée",
+};
+
+export const ORDER_STATUS_STYLE: Record<OrderStatus, string> = {
+  nouvelle: "bg-sky-100 text-sky-900",
+  confirmee: "bg-indigo-50 text-indigo-900",
+  en_preparation: "bg-amber-50 text-amber-900",
+  expediee: "bg-violet-50 text-violet-900",
+  livree: "bg-emerald-50 text-emerald-800",
+  annulee: "bg-zinc-100 text-zinc-600",
+};
+
+/** Étape suivante proposée en un clic. */
+export const NEXT_STATUS: Partial<Record<OrderStatus, OrderStatus>> = {
+  nouvelle: "confirmee",
+  confirmee: "en_preparation",
+  en_preparation: "expediee",
+  expediee: "livree",
+};
+
+export const NEXT_ACTION_LABEL: Partial<Record<OrderStatus, string>> = {
+  nouvelle: "Confirmer la commande",
+  confirmee: "Passer en préparation",
+  en_preparation: "Marquer expédiée",
+  expediee: "Marquer livrée",
+};
+
+export const SOURCE_LABELS: Record<OrderSource, string> = {
+  site: "Site",
+  instagram: "Instagram",
+  whatsapp: "WhatsApp",
+  telephone: "Téléphone",
+  autre: "Autre",
+};
+
+export function formatDate(iso: string, withTime = true): string {
+  return new Intl.DateTimeFormat("fr-FR", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    ...(withTime ? { hour: "2-digit", minute: "2-digit" } : {}),
+    timeZone: "Africa/Tunis",
+  }).format(new Date(iso));
+}
+
+/** 22333444 → 22 333 444 */
+export function formatPhone(phone: string): string {
+  return phone.length === 8 ? phone.replace(/(\d{2})(\d{3})(\d{3})/, "$1 $2 $3") : phone;
+}
+
+export function whatsappTo(phone: string, text = ""): string {
+  const intl = phone.length === 8 ? `216${phone}` : phone;
+  return `https://wa.me/${intl}${text ? `?text=${encodeURIComponent(text)}` : ""}`;
+}
+
+/** Fichier CSV lisible directement par Excel (UTF-8 + « ; »). */
+export function downloadCsv(filename: string, rows: (string | number | null | undefined)[][]) {
+  const cell = (v: string | number | null | undefined) => {
+    if (v === null || v === undefined) return "";
+    if (typeof v === "number") return String(v).replace(".", ",");
+    const s = String(v);
+    return /[";\n\r]/.test(s) || /^[=+\-@]/.test(s) ? `"${s.replace(/^([=+\-@])/, "'$1").replace(/"/g, '""')}"` : s;
+  };
+  const text = "\uFEFF" + rows.map((r) => r.map(cell).join(";")).join("\r\n");
+  const url = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+/** Traduit les erreurs de commande de la base en français. */
+export function orderErrorText(err: unknown): string {
+  const msg = typeof err === "object" && err && "message" in err ? String((err as { message: unknown }).message) : String(err ?? "");
+  if (msg.includes("OUT_OF_STOCK")) return "Stock insuffisant pour un des produits.";
+  if (msg.includes("PRODUCT_NOT_FOUND")) return "Un des produits n'existe plus.";
+  if (msg.includes("INVALID_GOVERNORATE")) return "Gouvernorat invalide.";
+  if (msg.includes("INVALID_QUANTITY")) return "Quantité invalide (1 à 50).";
+  if (msg.includes("EMPTY_CART")) return "Ajoutez au moins un produit.";
+  if (msg.includes("customer_phone")) return "Téléphone invalide : 8 à 15 chiffres.";
+  if (msg.includes("customer_name")) return "Nom invalide (2 caractères minimum).";
+  if (msg.includes("address")) return "Adresse trop courte (5 caractères minimum).";
+  return errorText(err);
+}
+
+/** Même règle que la base : chiffres seulement, sans 00 ni indicatif 216. */
+export function normalizePhone(value: string): string {
+  let d = value.replace(/[^0-9]/g, "");
+  if (d.startsWith("00")) d = d.slice(2);
+  if (d.startsWith("216") && d.length === 11) d = d.slice(3);
+  return d;
+}
