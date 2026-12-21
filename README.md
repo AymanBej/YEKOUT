@@ -8,7 +8,7 @@ Site en **français, anglais et arabe**, avec un **espace admin** pour gérer le
 |---|---|
 | Site + espace admin | Next.js (export statique) + Tailwind CSS |
 | Base de données, connexion admin, photos | Supabase (PostgreSQL) |
-| Hébergement | Cloudflare Pages |
+| Hébergement | Cloudflare (Workers + fichiers statiques) |
 
 ---
 
@@ -58,23 +58,26 @@ Dans Supabase : **Project Settings → API** (ou le bouton **Connect**) :
 
 > ⚠️ Ne partagez et ne copiez jamais la clé **secret / service_role**, ni le mot de passe de la base.
 
-### 4. Mettre le site en ligne (Cloudflare Pages)
+### 4. Mettre le site en ligne (Cloudflare)
 
 1. Créez un compte gratuit sur <https://dash.cloudflare.com>.
-2. **Workers & Pages → Create → Pages → Connect to Git**, choisissez ce dépôt GitHub.
-3. Réglages de construction :
-   - Framework preset : **Next.js (Static HTML Export)** (ou « None »)
-   - Build command : `npm run build`
-   - Build output directory : `out`
-4. **Environment variables** : ajoutez les deux valeurs de l'étape 3
-   (`NEXT_PUBLIC_SUPABASE_URL` et `NEXT_PUBLIC_SUPABASE_ANON_KEY`), plus `NODE_VERSION` = `22`.
-5. **Save and Deploy**. Le site sera en ligne sur `https://<nom-du-projet>.pages.dev`.
+2. **Workers & Pages → Create → Import a repository**, choisissez ce dépôt GitHub.
+3. Dans le projet : **Settings → Build** :
+   - **Build command** : `npm run build`
+   - **Deploy command** : `npx wrangler deploy`
+   - **Build variables** (variables de *construction*) :
+     - `NEXT_PUBLIC_SUPABASE_URL` = la Project URL
+     - `NEXT_PUBLIC_SUPABASE_ANON_KEY` = la Publishable key
+     - `NODE_VERSION` = `22`
+4. Le nom du projet Cloudflare doit être identique au champ `"name"` du fichier
+   [`wrangler.jsonc`](wrangler.jsonc) (par défaut : `yekout`).
+5. Relancez un déploiement. Le site sera en ligne sur `https://yekout.<votre-compte>.workers.dev`.
 
 Ensuite, **chaque modification envoyée sur GitHub met le site à jour automatiquement.**
 
 ### 5. Tester l'étape 1
 
-- `https://<votre-site>.pages.dev/fr/admin/` → page de connexion → connectez-vous → tableau de bord.
+- `https://<votre-site>.workers.dev/fr/admin/` → page de connexion → connectez-vous → tableau de bord.
 - Mauvais mot de passe → refusé.
 - Les boutons **FR / EN / عربي** changent la langue (l'arabe s'affiche de droite à gauche).
 

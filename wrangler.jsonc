@@ -1,0 +1,13 @@
+// Configuration Cloudflare (Workers avec fichiers statiques).
+// Le site est construit avec `npm run build` dans le dossier `out/`,
+// puis `npx wrangler deploy` envoie ce dossier sur Cloudflare.
+// ⚠️ "name" doit être exactement le nom du projet affiché dans Cloudflare.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "yekout",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./out",
+    "not_found_handling": "404-page"
+  }
+}

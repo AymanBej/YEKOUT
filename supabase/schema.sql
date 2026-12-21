@@ -252,6 +252,16 @@ alter table public.order_status_history enable row level security;
 alter table public.custom_requests      enable row level security;
 alter table public.reviews              enable row level security;
 
+-- Autorisations d'accès à l'API (les règles RLS ci-dessous filtrent ensuite
+-- ce que chacun voit réellement). Écrites ici pour ne pas dépendre du réglage
+-- « Grant API access to new tables automatically » de Supabase.
+grant usage on schema public to anon, authenticated;
+grant select on public.categories, public.products, public.product_photos,
+                public.shipping_rates, public.reviews to anon, authenticated;
+grant insert on public.custom_requests, public.reviews to anon, authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+
 -- Catalogue : lecture publique de ce qui est visible, gestion par l'admin
 create policy "categories_lecture" on public.categories
   for select using (is_active or public.is_admin());
