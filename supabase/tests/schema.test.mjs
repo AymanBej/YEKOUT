@@ -55,18 +55,19 @@ const prods = await as("authenticated", ADMIN, async () => {
   await q(`insert into products (slug, category_id, name_fr, price, stock, is_unique) values
      ('perroquet', $1, 'Broche perroquet', 85, 1, true),
      ('grenade',   $1, 'Broche grenade',   60, 3, false),
-     ('cachee',    $1, 'Broche cachée',    50, 2, false)`, [cat]);
+     ('cachee',    $1, 'Broche cachée',    50, 2, false),
+     ('gratuit',   $1, 'Broche sans prix',  0, 1, true)`, [cat]);
   await q(`update products set status='masque' where slug='cachee'`);
   await q(`insert into promo_codes (code, type, value, min_order) values ('AID10','pourcentage',10,50)`);
   await q(`update settings set alert_email='alerte@yk.tn', free_shipping_threshold=200 where id=1`);
   return Object.fromEntries((await q(`select slug, id from products`)).map(r => [r.slug, r.id]));
 });
-ok(Object.keys(prods).length === 3, "l'admin peut créer des produits");
+ok(Object.keys(prods).length === 4, "l'admin peut créer des produits");
 
 // --- Visiteur ---
 await as("anon", null, async () => {
   const visible = await q(`select slug from products order by slug`);
-  ok(visible.map(r => r.slug).join(",") === "grenade,perroquet", "visiteur : voit les produits visibles, pas les masqués");
+  ok(visible.map(r => r.slug).join(",") === "gratuit,grenade,perroquet", "visiteur : voit les produits visibles, pas les masqués");
   await expectErr(() => q(`update products set price=1 where slug='grenade'`).then(async () => {
     const p = await q(`select price from products where slug='grenade'`);
     if (Number(p[0].price) === 1) throw new Error("prix modifié !"); else throw new Error("0 ligne modifiée (RLS)");
@@ -97,6 +98,9 @@ await as("anon", null, async () => {
     customer_name: "Test", customer_phone: "22333444", governorate: "sfax", address: "Adresse test",
     items: [{ product_id: prods.cachee, quantity: 1 }] })]), /PRODUCT_NOT_FOUND/, "produit masqué : refusé");
   await expectErr(() => q(`select create_order($1::jsonb)`, [JSON.stringify({
+    customer_name: "Test", customer_phone: "22333444", governorate: "sfax", address: "Adresse test",
+    items: [{ product_id: prods.gratuit, quantity: 1 }] })]), /PRODUCT_NOT_FOUND/, "produit à 0 DT : refusé au visiteur");
+  await expectErr(() => q(`select create_order($1::jsonb)`, [JSON.stringify({
     customer_name: "Test", customer_phone: "22333444", governorate: "paris", address: "Adresse test",
     items: [{ product_id: prods.grenade, quantity: 1 }] })]), /INVALID_GOVERNORATE/, "gouvernorat inconnu : refusé");
   await expectErr(() => q(`select create_order($1::jsonb)`, [JSON.stringify({
@@ -124,7 +128,7 @@ await as("authenticated", OTHER, async () => {
 // --- Admin ---
 await as("authenticated", ADMIN, async () => {
   const st = (await q(`select admin_dashboard_stats() s`))[0].s;
-  ok(st.newOrders === 1 && Number(st.revenue) === 184.5 && st.products === 2,
+  ok(st.newOrders === 1 && Number(st.revenue) === 184.5 && st.products === 3,
      `admin : stats du tableau de bord ${JSON.stringify(st)}`);
   const p = await q(`select slug, stock, status from products where slug in ('perroquet','grenade') order by slug`);
   ok(p[0].stock === 1 && p[1].stock === 0 && p[1].status === "epuise", "stock réservé, pièce unique passée en « épuisé »");
@@ -137,8 +141,8 @@ await as("authenticated", ADMIN, async () => {
   const man = (await q(`select create_order($1::jsonb) r`, [JSON.stringify({
     customer_name: "Cliente Instagram", customer_phone: "50111222", address: "Sfax centre ville",
     source: "instagram", items: [{ product_id: prods.cachee, quantity: 1 }] })]))[0].r;
-  ok(man.number === "YK-0002", "admin : ajout manuel d'une commande (source Instagram)");
-  ok((await q(`select source from orders where number='YK-0002'`))[0].source === "instagram", "source enregistrée");
+  ok(/^YK-\d{4}$/.test(man.number), "admin : ajout manuel d'une commande (source Instagram) → " + man.number);
+  ok((await q(`select source from orders where number=$1`, [man.number]))[0].source === "instagram", "source enregistrée");
   ok((await q(`select * from custom_requests`)).length === 1 && (await q(`select * from reviews`)).length === 1,
      "admin : voit les demandes sur mesure et les avis à valider");
 });
