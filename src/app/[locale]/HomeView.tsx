@@ -34,12 +34,6 @@ export function HomeView({ locale }: { locale: Locale }) {
       .catch(() => setProducts([]));
   }, []);
 
-  // Photo phare : la première broche mise en avant (ou la plus récente) qui a une photo
-  const hero = useMemo(() => {
-    const list = products ?? [];
-    return list.find((p) => p.is_featured && p.photos[0]) ?? list.find((p) => p.photos[0]) ?? null;
-  }, [products]);
-
   // Mises en avant d'abord, puis les plus récentes disponibles
   const highlights = useMemo(() => {
     const list = [...(products ?? [])];
@@ -64,28 +58,22 @@ export function HomeView({ locale }: { locale: Locale }) {
 
   return (
     <div className="mx-auto max-w-6xl">
-      {/* Bandeau principal */}
+      {/* Bandeau principal : illustration fixe (oiseau, papillon et poisson de cristal) */}
       <section className="px-4 pt-4 md:grid md:grid-cols-2 md:items-center md:gap-12 md:pt-12">
-        <div className="relative h-[440px] overflow-hidden rounded-[28px] md:order-2 md:h-[560px] md:rounded-t-[240px] md:rounded-b-[32px]">
-          <FadeImage src={hero?.photos[0]} alt={hero ? tr(hero, "name", locale) : ""} eager className="absolute inset-0 h-full w-full" />
-          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-yk-nuit/95 via-yk-nuit/80 to-transparent p-6 pt-24 text-white md:hidden">
-            <p className="text-[11px] uppercase tracking-[0.25em] opacity-90">{t.home.kicker}</p>
-            <h1 className="font-titre mt-2 text-[38px] font-semibold leading-[1.05]">{t.home.title}</h1>
-            <a href={collectionHref(locale)} className="mt-5 inline-flex min-h-12 items-center gap-2 rounded-full bg-white px-6 font-semibold text-yk-nuit">
+        <div className="mx-auto max-w-sm overflow-hidden rounded-b-[28px] bg-yk-glace md:order-2 md:max-w-none" style={{ borderTopLeftRadius: "50% 40%", borderTopRightRadius: "50% 40%" }}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/hero.svg" alt="" width={800} height={1000} fetchPriority="high" className="block aspect-[4/5] w-full" />
+        </div>
+        <div className="pt-6 text-center md:pt-0 md:text-start">
+          <p className="text-[11px] uppercase tracking-[0.25em] text-yk-secondaire md:text-xs">{t.home.kicker}</p>
+          <h1 className="font-titre mt-3 text-[40px] font-semibold leading-[1.05] md:mt-4 md:text-6xl md:leading-[1.02] lg:text-7xl">{t.home.title}</h1>
+          <p className="mx-auto mt-4 max-w-lg text-base leading-relaxed text-yk-secondaire md:mx-0 md:mt-6 md:text-lg">{t.home.text}</p>
+          <div className="mt-6 flex flex-wrap justify-center gap-3 md:mt-8 md:justify-start">
+            <a href={collectionHref(locale)} className="inline-flex min-h-14 items-center gap-2 rounded-full bg-yk-principal px-8 font-semibold text-white shadow-[0_8px_20px_rgba(74,106,140,0.3)] hover:bg-yk-profond">
               {t.home.cta} <Icon name="arrow" className="h-4 w-4 rtl:rotate-180" />
             </a>
-          </div>
-        </div>
-        <div className="hidden md:block">
-          <p className="text-xs uppercase tracking-[0.25em] text-yk-secondaire">{t.home.kicker}</p>
-          <h1 className="font-titre mt-4 text-6xl font-semibold leading-[1.02] lg:text-7xl">{t.home.title}</h1>
-          <p className="mt-6 max-w-lg text-lg leading-relaxed text-yk-secondaire">{t.home.text}</p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <a href={collectionHref(locale)} className="inline-flex min-h-14 items-center rounded-full bg-yk-principal px-8 font-semibold text-white shadow-[0_8px_20px_rgba(74,106,140,0.3)] hover:bg-yk-profond">
-              {t.home.cta}
-            </a>
             {customWa && (
-              <a href={customWa} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-14 items-center rounded-full border-[1.5px] border-yk-principal px-7 font-semibold text-yk-principal">
+              <a href={customWa} target="_blank" rel="noopener noreferrer" className="hidden min-h-14 items-center rounded-full border-[1.5px] border-yk-principal px-7 font-semibold text-yk-principal md:inline-flex">
                 {t.nav.custom}
               </a>
             )}

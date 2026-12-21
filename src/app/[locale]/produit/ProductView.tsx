@@ -117,7 +117,10 @@ export function ProductView({ locale }: { locale: Locale }) {
   }
 
   return (
-    <div className="mx-auto max-w-6xl pb-28 md:grid md:grid-cols-2 md:gap-12 md:px-4 md:pb-10 md:pt-10">
+    <div className="mx-auto max-w-6xl pb-28 md:px-4 md:pb-10 md:pt-10">
+      {/* Galerie + informations : la galerie reste visible pendant la lecture,
+          mais seulement à l'intérieur de ce bloc (elle ne recouvre plus la suite) */}
+      <div className="md:grid md:grid-cols-2 md:items-start md:gap-12">
       {/* Galerie */}
       <div className="relative md:sticky md:top-24 md:self-start">
         <div
@@ -223,8 +226,10 @@ export function ProductView({ locale }: { locale: Locale }) {
         )}
       </div>
 
+      </div>
+
       {related.length > 0 && (
-        <section className="px-4 pt-10 md:col-span-2 md:px-0 md:pt-16">
+        <section className="px-4 pt-10 md:px-0 md:pt-16">
           <h2 className="font-titre text-3xl font-semibold">{t.product.alsoLike}</h2>
           <div className="mt-4 grid grid-cols-2 gap-3.5 md:grid-cols-4 md:gap-6">
             {related.map((p) => (
