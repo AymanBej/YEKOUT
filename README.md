@@ -15,7 +15,7 @@ Site en **français, anglais et arabe**, avec un **espace admin** pour gérer le
 ## Avancement
 
 - [x] **Étape 1** — Base de données complète, sécurité, connexion admin, 3 langues
-- [ ] Étape 2 — Admin produits (catégories, photos, stock)
+- [x] **Étape 2** — Admin produits (catégories, photos, stock, 3 langues)
 - [ ] Étape 3 — Site client (accueil, catalogue, fiche produit, panier, commande)
 - [ ] Étape 4 — Admin commandes (tableau de bord, états, ajout manuel, export, alertes email)
 - [ ] Étape 5 — Suivi de commande, sur mesure, avis, codes promo
@@ -83,6 +83,15 @@ Ensuite, **chaque modification envoyée sur GitHub met le site à jour automatiq
 
 ---
 
+## Mise à jour de la base (à faire une fois par étape)
+
+Quand une étape ajoute un fichier dans `supabase/migrations/`, exécutez-le dans Supabase
+(**SQL Editor → New query → coller → Run**). Chaque fichier peut être relancé sans risque.
+
+| Fichier | Étape | Contenu |
+|---|---|---|
+| `002_details_produits.sql` | 2 | Matières (3 langues) et dimensions des produits |
+
 ## Pour les développeurs
 
 ```bash
@@ -97,7 +106,9 @@ npm run test:db              # teste le schéma SQL (sécurité, commandes, stoc
 
 ```
 src/app/[locale]/            pages par langue (fr, en, ar)
-src/app/[locale]/admin/      espace admin (protégé)
+src/app/[locale]/admin/      espace admin (protégé) : tableau de bord, produits, catégories
+src/components/admin/        menu admin, messages
+src/lib/admin.ts             types, compression des photos, utilitaires
 src/components/              logo, sélecteur de langue, garde admin
 src/lib/i18n.ts              textes en 3 langues
 src/lib/supabase.ts          connexion à Supabase

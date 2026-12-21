@@ -5,6 +5,17 @@ import { Gem } from "@/components/Logo";
 import { getDict, type Locale } from "@/lib/i18n";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
 
+// Traduit l'erreur technique de Supabase en message compréhensible.
+function loginErrorMessage(message: string, t: ReturnType<typeof getDict>["admin"]): string {
+  const m = message.toLowerCase();
+  if (m.includes("invalid login credentials")) return t.invalid;
+  if (m.includes("email not confirmed")) return t.notConfirmed;
+  if (m.includes("api key") || m.includes("apikey")) return t.badConfig;
+  if (m.includes("fetch") || m.includes("network") || m.includes("failed to")) return t.unreachable;
+  if (m.includes("rate limit") || m.includes("too many")) return t.tooMany;
+  return `${t.unknownError} (${message})`;
+}
+
 export function LoginForm({ locale }: { locale: Locale }) {
   const t = getDict(locale).admin;
   const [email, setEmail] = useState("");
@@ -36,7 +47,7 @@ export function LoginForm({ locale }: { locale: Locale }) {
     });
     setLoading(false);
     if (err) {
-      setError(t.invalid);
+      setError(loginErrorMessage(err.message, t));
       return;
     }
     window.location.replace(`/${locale}/admin/`);

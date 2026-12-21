@@ -78,6 +78,10 @@ create table public.products (
   description_fr   text,
   description_en   text,
   description_ar   text,
+  materials_fr     text,                                                -- ex. « Cristal, perles, sequins »
+  materials_en     text,
+  materials_ar     text,
+  dimensions       text,                                                -- ex. « 6 × 5 cm »
   price            numeric(10, 3) not null check (price >= 0),          -- en dinars (DT)
   compare_at_price numeric(10, 3) check (compare_at_price is null or compare_at_price >= 0), -- ancien prix barré
   stock            int not null default 1 check (stock >= 0),

@@ -1,7 +1,7 @@
 // Test automatique du schéma : une base PostgreSQL en mémoire simule Supabase.
 // Lancer avec :  npm run test:db
 import { PGlite } from "@electric-sql/pglite";
-import { readFileSync } from "fs";
+import { readFileSync, readdirSync } from "fs";
 
 const db = new PGlite();
 const q = async (sql, params) => (await db.query(sql, params)).rows;
@@ -27,6 +27,11 @@ await db.exec(`
 
 try { await db.exec(readFileSync(new URL("../schema.sql", import.meta.url), "utf8")); } catch (e) { console.log("ERREUR SCHEMA:", e.message, e.where || ""); process.exit(1); }
 console.log("Schéma chargé sans erreur.");
+// Les migrations doivent pouvoir être rejouées sans erreur sur une base à jour
+for (const f of readdirSync(new URL("../migrations/", import.meta.url)).sort()) {
+  await db.exec(readFileSync(new URL("../migrations/" + f, import.meta.url), "utf8"));
+  console.log("Migration rejouée sans erreur : " + f);
+}
 
 await db.exec(`
   grant select, insert, update, delete on all tables in schema public to anon, authenticated;
