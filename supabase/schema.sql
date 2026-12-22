@@ -683,8 +683,10 @@ values ('products', 'products', true),              -- photos des produits : pub
        ('custom-requests', 'custom-requests', false) -- photos d'inspiration : privées
 on conflict (id) do nothing;
 
-create policy "photos_produits_lecture" on storage.objects
-  for select using (bucket_id = 'products');
+-- Bucket public : les photos s'affichent par leur lien public sans policy.
+-- La lecture via l'API (liste des fichiers) est réservée à l'admin.
+create policy "photos_produits_lecture_admin" on storage.objects
+  for select to authenticated using (bucket_id = 'products' and public.is_admin());
 create policy "photos_produits_ajout" on storage.objects
   for insert to authenticated with check (bucket_id = 'products' and public.is_admin());
 create policy "photos_produits_modif" on storage.objects

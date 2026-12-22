@@ -1,5 +1,6 @@
 "use client";
 
+import { getInfoText, infoPath } from "@/lib/infoText";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useShop } from "@/components/shop/ShopProvider";
@@ -211,6 +212,18 @@ export function ProductView({ locale }: { locale: Locale }) {
           )}
           <div className="flex justify-between gap-4 py-3"><dt className="text-yk-secondaire">{t.product.delivery}</dt><dd className="text-end font-medium">{t.product.deliveryValue(fee)}</dd></div>
           <div className="flex justify-between gap-4 py-3"><dt className="text-yk-secondaire">{t.product.payment}</dt><dd className="text-end font-medium">{t.product.paymentValue}</dd></div>
+          <div className="flex justify-between gap-4 py-3">
+            <dt className="text-yk-secondaire">{getInfoText(locale).nav.care}</dt>
+            <dd className="text-end font-medium">
+              <a href={`/${locale}${infoPath.faq}#entretien`} className="text-yk-principal underline underline-offset-2">{locale === "ar" ? "نصائح العناية" : locale === "en" ? "Care tips" : "Nos conseils"}</a>
+            </dd>
+          </div>
+          <div className="flex justify-between gap-4 py-3">
+            <dt className="text-yk-secondaire">{locale === "ar" ? "الاستبدال" : locale === "en" ? "Exchange" : "Échange"}</dt>
+            <dd className="text-end font-medium">
+              <a href={`/${locale}${infoPath.delivery}`} className="text-yk-principal underline underline-offset-2">{locale === "ar" ? "في حالة عيب، خلال 3 أيام" : locale === "en" ? "If defective, within 3 days" : "Si défaut, sous 3 jours"}</a>
+            </dd>
+          </div>
         </dl>
 
         {/* Bouton sur ordinateur */}

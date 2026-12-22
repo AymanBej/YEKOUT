@@ -10,6 +10,7 @@ import { getDict, type Locale } from "@/lib/i18n";
 import { collectionHref, instagramLink, maxQuantity, money, productHref, tr, whatsappLink } from "@/lib/shop";
 import { getExtraText } from "@/lib/extraText";
 import { getShopText } from "@/lib/shopText";
+import { getInfoText, infoPath } from "@/lib/infoText";
 
 /** En-tête, panier latéral, pied de page et bouton WhatsApp de la boutique. */
 export function SiteChrome({ locale, children }: { locale: Locale; children: React.ReactNode }) {
@@ -47,6 +48,10 @@ export function SiteChrome({ locale, children }: { locale: Locale; children: Rea
   const wa = whatsappLink(shop.settings?.whatsapp ?? null, locale === "ar" ? "مرحبًا!" : locale === "en" ? "Hello!" : "Bonjour !");
   const x = getExtraText(locale);
   const ig = instagramLink(shop.settings?.instagram ?? null);
+  const info = getInfoText(locale);
+  // Bouton WhatsApp flottant : partout sauf pendant la commande ; au-dessus de la barre d'achat sur la fiche produit (mobile)
+  const showWa = wa && !pathname.includes("/commande") && !pathname.includes("/merci");
+  const onProduct = pathname.includes("/produit");
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -105,11 +110,20 @@ export function SiteChrome({ locale, children }: { locale: Locale; children: Rea
             </p>
             <p className="font-titre mt-1 text-lg italic text-yk-principal">« {getDict(locale).slogan} »</p>
           </div>
-          <nav className="mt-6 flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm font-medium md:mt-1" aria-label="Liens">
-            <a href={collectionHref(locale)} className="inline-flex min-h-10 items-center hover:text-yk-principal">{t.nav.collection}</a>
-            <a href={`/${locale}/sur-mesure/`} className="inline-flex min-h-10 items-center hover:text-yk-principal">{t.nav.custom}</a>
-            <a href={`/${locale}/suivi/`} className="inline-flex min-h-10 items-center hover:text-yk-principal">{x.navTrack}</a>
-          </nav>
+          <div className="mt-6 grid grid-cols-2 gap-x-8 text-sm font-medium md:mt-1">
+            <nav className="flex flex-col items-center md:items-start" aria-label={t.nav.collection}>
+              <a href={collectionHref(locale)} className="inline-flex min-h-10 items-center hover:text-yk-principal">{t.nav.collection}</a>
+              <a href={`/${locale}/sur-mesure/`} className="inline-flex min-h-10 items-center hover:text-yk-principal">{t.nav.custom}</a>
+              <a href={`/${locale}/suivi/`} className="inline-flex min-h-10 items-center hover:text-yk-principal">{x.navTrack}</a>
+              <a href={`/${locale}${infoPath.about}`} className="inline-flex min-h-10 items-center hover:text-yk-principal">{info.nav.about}</a>
+            </nav>
+            <nav className="flex flex-col items-center md:items-start" aria-label={info.nav.info}>
+              <a href={`/${locale}${infoPath.delivery}`} className="inline-flex min-h-10 items-center hover:text-yk-principal">{info.nav.delivery}</a>
+              <a href={`/${locale}${infoPath.faq}`} className="inline-flex min-h-10 items-center hover:text-yk-principal">{info.nav.faq}</a>
+              <a href={`/${locale}${infoPath.faq}#entretien`} className="inline-flex min-h-10 items-center hover:text-yk-principal">{info.nav.care}</a>
+              <a href={`/${locale}${infoPath.privacy}`} className="inline-flex min-h-10 items-center hover:text-yk-principal">{info.nav.privacy}</a>
+            </nav>
+          </div>
           <div className="mt-6 flex flex-wrap items-center justify-center gap-3 md:mt-0">
             {ig && (
               <a href={ig} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-4 text-sm font-medium">
@@ -131,15 +145,16 @@ export function SiteChrome({ locale, children }: { locale: Locale; children: Rea
         </div>
       </footer>
 
-      {wa && !pathname.includes("/produit") && !pathname.includes("/commande") && !pathname.includes("/merci") && !pathname.includes("/sur-mesure") && !pathname.includes("/suivi") && (
+      {showWa && (
         <a
           href={wa}
           target="_blank"
           rel="noopener noreferrer"
           aria-label="WhatsApp"
-          className="fixed bottom-5 end-5 z-20 flex h-14 w-14 items-center justify-center rounded-full bg-yk-principal text-white shadow-[0_8px_20px_rgba(44,64,88,0.3)] transition-transform hover:scale-105 motion-reduce:transition-none"
+          className={`fixed end-4 z-20 flex h-14 items-center gap-2 rounded-full bg-[#1f9e57] px-4 text-white shadow-[0_8px_20px_rgba(31,158,87,0.35)] transition-transform hover:scale-105 motion-reduce:transition-none md:bottom-6 md:end-6 ${onProduct ? "bottom-28" : "bottom-5"}`}
         >
           <Icon name="chat" className="h-7 w-7" />
+          <span className="hidden text-sm font-semibold md:inline">WhatsApp</span>
         </a>
       )}
     </div>
@@ -214,6 +229,9 @@ function MobileMenu({ open, onClose, locale }: { open: boolean; onClose: () => v
         <a href={collectionHref(locale)} className="flex min-h-14 items-center border-b border-yk-doux">{t.nav.collection}</a>
         <a href={`/${locale}/sur-mesure/`} className="flex min-h-14 items-center border-b border-yk-doux">{t.nav.custom}</a>
         <a href={`/${locale}/suivi/`} className="flex min-h-14 items-center border-b border-yk-doux">{getExtraText(locale).navTrack}</a>
+        <a href={`/${locale}${infoPath.about}`} className="flex min-h-14 items-center border-b border-yk-doux">{getInfoText(locale).nav.about}</a>
+        <a href={`/${locale}${infoPath.delivery}`} className="flex min-h-12 items-center text-base text-yk-secondaire">{getInfoText(locale).nav.delivery}</a>
+        <a href={`/${locale}${infoPath.faq}`} className="flex min-h-12 items-center text-base text-yk-secondaire">{getInfoText(locale).nav.faq}</a>
       </nav>
       <div className="mt-auto p-4">
         <LanguageSwitcher current={locale} />
