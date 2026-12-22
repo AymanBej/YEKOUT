@@ -147,37 +147,51 @@ export function CustomView({ locale }: { locale: Locale }) {
   }
 
   return (
-    <div className="mx-auto max-w-5xl px-4 pt-8 md:pt-14">
-      <div className="grid gap-10 md:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
-        {/* Présentation */}
-        <div>
+    <div className="mx-auto max-w-6xl px-4 pt-6 md:pt-12">
+      {/* En-tête : texte + illustration */}
+      <section className="grid items-center gap-8 md:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] md:gap-14">
+        <div className="order-2 md:order-1">
           <p className="text-[11px] uppercase tracking-[0.25em] text-yk-secondaire">{t.kicker}</p>
-          <h1 className="font-titre mt-2 text-4xl font-semibold leading-tight md:text-5xl">{t.title}</h1>
-          <p className="mt-4 leading-relaxed text-yk-secondaire">{t.intro}</p>
-          <ol className="mt-6 space-y-3">
-            {t.steps.map((s, i) => (
-              <li key={i} className="flex items-center gap-3">
-                <span className="font-titre flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-lg font-semibold text-yk-principal">
-                  {i + 1}
-                </span>
-                <span className="font-medium">{s}</span>
-              </li>
-            ))}
-          </ol>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/sur-mesure.svg"
-            alt=""
-            width={800}
-            height={1000}
-            loading="lazy"
-            className="mt-8 hidden aspect-[4/5] w-full rounded-b-[28px] object-cover md:block"
-            style={{ borderTopLeftRadius: "50% 40%", borderTopRightRadius: "50% 40%" }}
-          />
+          <h1 className="font-titre mt-2 text-4xl font-semibold leading-tight md:text-6xl">{t.title}</h1>
+          <p className="mt-4 max-w-xl text-base leading-relaxed text-yk-secondaire md:text-lg">{t.intro}</p>
+          <a
+            href="#demande"
+            className="mt-7 inline-flex min-h-14 items-center gap-2 rounded-full bg-yk-principal px-7 text-base font-semibold text-white shadow-[0_8px_20px_rgba(74,106,140,0.3)] hover:bg-yk-profond"
+          >
+            <Icon name="sparkle" className="h-5 w-5" /> {t.formCta}
+          </a>
         </div>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/sur-mesure.svg"
+          alt=""
+          width={800}
+          height={1000}
+          className="order-1 mx-auto aspect-[4/5] w-full max-w-[300px] rounded-b-[28px] object-cover md:order-2 md:max-w-[440px]"
+          style={{ borderTopLeftRadius: "50% 40%", borderTopRightRadius: "50% 40%" }}
+        />
+      </section>
 
-        {/* Formulaire */}
-        <form onSubmit={submit} noValidate className="flex flex-col gap-4 rounded-3xl bg-white p-5 md:p-7">
+      {/* Les 3 étapes */}
+      <ol className="mt-10 grid gap-3 md:mt-14 md:grid-cols-3 md:gap-5">
+        {t.steps.map((s, i) => (
+          <li key={i} className="flex items-center gap-4 rounded-3xl bg-white px-5 py-4 md:flex-col md:items-start md:gap-3 md:p-6">
+            <span className="font-titre flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-yk-doux text-xl font-semibold text-yk-principal">
+              {i + 1}
+            </span>
+            <span>
+              <span className="block font-semibold">{s}</span>
+              <span className="mt-0.5 block text-sm text-yk-secondaire">{t.stepsHelp[i]}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
+
+      {/* Formulaire */}
+      <section id="demande" className="mx-auto mt-12 max-w-3xl scroll-mt-24 md:mt-16">
+        <h2 className="font-titre text-center text-3xl font-semibold md:text-4xl">{t.formTitle}</h2>
+        <p className="mt-2 text-center text-sm text-yk-secondaire">{t.formSub}</p>
+        <form onSubmit={submit} noValidate className="mt-6 flex flex-col gap-4 rounded-3xl bg-white p-5 md:gap-5 md:p-9">
           {notice && <p role="alert" className="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900">{notice}</p>}
 
           <label className={label}>
@@ -288,7 +302,7 @@ export function CustomView({ locale }: { locale: Locale }) {
             {busy ? t.sending : t.submit}
           </button>
         </form>
-      </div>
+      </section>
     </div>
   );
 }

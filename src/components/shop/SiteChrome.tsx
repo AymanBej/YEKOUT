@@ -105,7 +105,7 @@ export function SiteChrome({ locale, children }: { locale: Locale; children: Rea
             </p>
             <p className="font-titre mt-1 text-lg italic text-yk-principal">« {getDict(locale).slogan} »</p>
           </div>
-          <nav className="mt-6 flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm font-medium md:mt-2 md:flex-col md:gap-y-1" aria-label="Liens">
+          <nav className="mt-6 flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm font-medium md:mt-1" aria-label="Liens">
             <a href={collectionHref(locale)} className="inline-flex min-h-10 items-center hover:text-yk-principal">{t.nav.collection}</a>
             <a href={`/${locale}/sur-mesure/`} className="inline-flex min-h-10 items-center hover:text-yk-principal">{t.nav.custom}</a>
             <a href={`/${locale}/suivi/`} className="inline-flex min-h-10 items-center hover:text-yk-principal">{x.navTrack}</a>

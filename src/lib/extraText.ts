@@ -70,6 +70,10 @@ const fr = {
     intro:
       "Un oiseau, une fleur, vos initiales, les couleurs de votre tenue : décrivez votre idée. La créatrice vous recontacte sous 48 h pour en parler et vous proposer un prix.",
     steps: ["Vous décrivez votre idée", "On en discute ensemble", "Elle est brodée à la main"],
+    stepsHelp: ["Quelques mots, une photo ou un dessin suffisent.", "Couleurs, taille, prix et délai : on décide ensemble.", "Perle après perle, puis livrée chez vous."],
+    formCta: "Décrire mon idée",
+    formTitle: "Racontez-nous votre idée",
+    formSub: "Sans engagement : on vous recontacte pour en parler avant toute commande.",
     name: "Nom et prénom",
     phone: "Téléphone",
     phonePh: "22 333 444",
@@ -173,6 +177,10 @@ const en: ExtraText = {
     intro:
       "A bird, a flower, your initials, the colours of your outfit: describe your idea. The maker will get back to you within 48 hours to talk it through and give you a price.",
     steps: ["You describe your idea", "We talk it through", "It's embroidered by hand"],
+    stepsHelp: ["A few words, a photo or a sketch is enough.", "Colours, size, price and timing: we decide together.", "Bead by bead, then delivered to your door."],
+    formCta: "Describe my idea",
+    formTitle: "Tell us your idea",
+    formSub: "No commitment: we'll get back to you to talk it through before any order.",
     name: "Full name",
     phone: "Phone",
     phonePh: "22 333 444",
@@ -274,6 +282,10 @@ const ar: ExtraText = {
     intro:
       "عصفور، وردة، حروف اسمك، ألوان لباسك: صِفي لنا فكرتك. ستتّصل بك الحِرفية خلال 48 ساعة للحديث عنها واقتراح السعر.",
     steps: ["تصفين فكرتك", "نتحدّث عنها معًا", "يُطرَّز يدويًا"],
+    stepsHelp: ["بضع كلمات أو صورة أو رسم تكفي.", "الألوان والحجم والسعر والمدّة: نقرّرها معًا.", "حبّة بعد حبّة، ثم يصلك إلى بيتك."],
+    formCta: "صِفي فكرتي",
+    formTitle: "احكي لنا فكرتك",
+    formSub: "دون أي التزام: نتّصل بك للحديث عنها قبل أي طلب.",
     name: "الاسم واللقب",
     phone: "الهاتف",
     phonePh: "22 333 444",
