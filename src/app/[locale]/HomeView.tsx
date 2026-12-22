@@ -11,7 +11,6 @@ import {
   fetchProducts,
   instagramLink,
   tr,
-  whatsappLink,
   type ShopCategory,
   type ShopProduct,
 } from "@/lib/shop";
@@ -50,10 +49,7 @@ export function HomeView({ locale }: { locale: Locale }) {
     [categories, products],
   );
 
-  const customWa = whatsappLink(
-    settings?.whatsapp ?? null,
-    locale === "ar" ? "مرحبًا! أريد دبوسًا حسب الطلب:" : locale === "en" ? "Hello! I would like a custom brooch:" : "Bonjour ! J'aimerais une broche sur mesure :",
-  );
+  const customHref = `/${locale}/sur-mesure/`;
   const ig = instagramLink(settings?.instagram ?? null);
 
   return (
@@ -72,8 +68,8 @@ export function HomeView({ locale }: { locale: Locale }) {
             <a href={collectionHref(locale)} className="inline-flex min-h-14 items-center gap-2 rounded-full bg-yk-principal px-8 font-semibold text-white shadow-[0_8px_20px_rgba(74,106,140,0.3)] hover:bg-yk-profond">
               {t.home.cta} <Icon name="arrow" className="h-4 w-4 rtl:rotate-180" />
             </a>
-            {customWa && (
-              <a href={customWa} target="_blank" rel="noopener noreferrer" className="hidden min-h-14 items-center rounded-full border-[1.5px] border-yk-principal px-7 font-semibold text-yk-principal md:inline-flex">
+            {customHref && (
+              <a href={customHref} className="hidden min-h-14 items-center rounded-full border-[1.5px] border-yk-principal px-7 font-semibold text-yk-principal md:inline-flex">
                 {t.nav.custom}
               </a>
             )}
@@ -142,7 +138,7 @@ export function HomeView({ locale }: { locale: Locale }) {
       </section>
 
       {/* Sur mesure */}
-      {customWa && (
+      {customHref && (
         <section className="px-4 pt-10 md:pt-16">
           <div className="relative overflow-hidden rounded-[28px] bg-yk-nuit px-6 py-8 text-yk-ciel md:px-14 md:py-14">
             <svg viewBox="0 0 100 100" className="absolute -end-8 -top-8 h-40 w-40 opacity-15 md:h-64 md:w-64" aria-hidden="true">
@@ -152,8 +148,8 @@ export function HomeView({ locale }: { locale: Locale }) {
             <p className="text-[11px] uppercase tracking-[0.25em] text-yk-contour">{t.home.customKicker}</p>
             <h2 className="font-titre mt-2 max-w-xl text-3xl font-semibold leading-tight md:text-5xl">{t.home.customTitle}</h2>
             <p className="mt-3 max-w-lg text-sm leading-relaxed text-yk-glace md:text-base">{t.home.customText}</p>
-            <a href={customWa} target="_blank" rel="noopener noreferrer" className="mt-6 inline-flex min-h-12 items-center gap-2 rounded-full bg-yk-ciel px-6 font-semibold text-yk-nuit">
-              <Icon name="chat" /> {t.home.customCta}
+            <a href={customHref} className="mt-6 inline-flex min-h-12 items-center gap-2 rounded-full bg-yk-ciel px-6 font-semibold text-yk-nuit">
+              <Icon name="sparkle" /> {t.home.customCta}
             </a>
           </div>
         </section>

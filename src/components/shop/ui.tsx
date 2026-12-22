@@ -22,7 +22,57 @@ const ICONS = {
   chat: "M4 20l1.3-3.9A8 8 0 1 1 8 19z",
   instagram: "M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM17.5 6.5h.01",
   check: "M5 12l5 5 9-10",
+  camera: "M4 8h3l2-3h6l2 3h3v11H4zM12 10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z",
+  sparkle: "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z",
+  package: "M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8",
 } as const;
+
+const STAR = "M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z";
+
+/** Étoiles en lecture seule (note de 0 à 5, demi-étoiles arrondies). */
+export function Stars({ value, className = "h-4 w-4", label }: { value: number; className?: string; label?: string }) {
+  return (
+    <span className="inline-flex items-center gap-0.5 text-amber-500" dir="ltr" role="img" aria-label={label ?? `${value.toFixed(1)} / 5`}>
+      {[1, 2, 3, 4, 5].map((i) => (
+        <svg key={i} viewBox="0 0 24 24" className={className} aria-hidden="true">
+          <defs>
+            <linearGradient id={`half-${i}`}>
+              <stop offset="50%" stopColor="currentColor" />
+              <stop offset="50%" stopColor="#d6e1ec" />
+            </linearGradient>
+          </defs>
+          <path
+            d={STAR}
+            fill={value >= i - 0.25 ? "currentColor" : value >= i - 0.75 ? `url(#half-${i})` : "#d6e1ec"}
+          />
+        </svg>
+      ))}
+    </span>
+  );
+}
+
+/** Choix d'une note de 1 à 5 étoiles (boutons radio accessibles). */
+export function StarInput({ value, onChange, label, starLabel }: { value: number; onChange: (n: number) => void; label: string; starLabel: (n: number) => string }) {
+  return (
+    <div role="radiogroup" aria-label={label} className="flex gap-1" dir="ltr">
+      {[1, 2, 3, 4, 5].map((i) => (
+        <button
+          key={i}
+          type="button"
+          role="radio"
+          aria-checked={value === i}
+          aria-label={starLabel(i)}
+          onClick={() => onChange(i)}
+          className="flex h-11 w-11 items-center justify-center rounded-full transition-transform active:scale-90"
+        >
+          <svg viewBox="0 0 24 24" className={`h-8 w-8 ${i <= value ? "text-amber-500" : "text-yk-bordure"}`} aria-hidden="true">
+            <path d={STAR} fill="currentColor" />
+          </svg>
+        </button>
+      ))}
+    </div>
+  );
+}
 
 export function Icon({ name, className = "h-5 w-5", strokeWidth = 1.8 }: { name: keyof typeof ICONS; className?: string; strokeWidth?: number }) {
   return (

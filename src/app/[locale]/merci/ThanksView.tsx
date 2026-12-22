@@ -6,6 +6,7 @@ import { useShop, type CartLine } from "@/components/shop/ShopProvider";
 import { Icon } from "@/components/shop/ui";
 import type { Locale } from "@/lib/i18n";
 import { money, tr, whatsappLink } from "@/lib/shop";
+import { getExtraText } from "@/lib/extraText";
 import { getShopText } from "@/lib/shopText";
 
 type LastOrder = { number: string; total: number; phone: string; lines: CartLine[] };
@@ -60,7 +61,10 @@ export function ThanksView({ locale }: { locale: Locale }) {
       )}
 
       <div className="mt-8 flex flex-col gap-3">
-        <a href={`/${locale}/`} className="flex min-h-12 items-center justify-center rounded-full bg-yk-principal font-semibold text-white">{t.home}</a>
+        <a href={`/${locale}/suivi/?n=${encodeURIComponent(number)}`} className="flex min-h-12 items-center justify-center gap-2 rounded-full bg-yk-principal font-semibold text-white">
+          <Icon name="package" className="h-5 w-5" /> {getExtraText(locale).navTrack}
+        </a>
+        <a href={`/${locale}/`} className="flex min-h-12 items-center justify-center rounded-full border-[1.5px] border-yk-bordure font-semibold">{t.home}</a>
         {wa && (
           <a href={wa} target="_blank" rel="noopener noreferrer" className="flex min-h-12 items-center justify-center gap-2 rounded-full border-[1.5px] border-yk-bordure font-semibold">
             <Icon name="chat" className="h-5 w-5 text-yk-principal" /> {t.question}

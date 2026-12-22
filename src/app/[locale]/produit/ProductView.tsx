@@ -18,6 +18,8 @@ import {
   type ShopCategory,
   type ShopProduct,
 } from "@/lib/shop";
+import { ProductReviews, ReviewSummary } from "@/components/shop/ProductReviews";
+import { fetchReviews, type PublicReview } from "@/lib/requests";
 import { getShopText } from "@/lib/shopText";
 import { isSupabaseConfigured } from "@/lib/supabase";
 
@@ -27,6 +29,7 @@ export function ProductView({ locale }: { locale: Locale }) {
   const shop = useShop();
   const [product, setProduct] = useState<ShopProduct | null | undefined>(undefined);
   const [related, setRelated] = useState<ShopProduct[]>([]);
+  const [reviews, setReviews] = useState<PublicReview[]>([]);
   const [category, setCategory] = useState<ShopCategory | null>(null);
   const [slide, setSlide] = useState(0);
   const [added, setAdded] = useState(false);
@@ -42,6 +45,7 @@ export function ProductView({ locale }: { locale: Locale }) {
         setProduct(p);
         if (!p) return;
         document.title = `${tr(p, "name", locale)} · Yekout ياقوت`;
+        fetchReviews(p.id).then((r) => alive && setReviews(r)).catch(() => {});
         const [all, cats] = await Promise.all([fetchProducts(), fetchCategories()]);
         if (!alive) return;
         setCategory(cats.find((c) => c.id === p.category_id) ?? null);
@@ -185,6 +189,7 @@ export function ProductView({ locale }: { locale: Locale }) {
             <span className="text-lg text-yk-secondaire line-through">{money(product.compare_at_price, locale)}</span>
           )}
         </p>
+        <ReviewSummary reviews={reviews} locale={locale} />
 
         {available && (
           <p className="mt-4 flex items-center gap-2 rounded-2xl bg-white px-4 py-3 text-sm">
@@ -227,6 +232,8 @@ export function ProductView({ locale }: { locale: Locale }) {
       </div>
 
       </div>
+
+      <ProductReviews reviews={reviews} locale={locale} />
 
       {related.length > 0 && (
         <section className="px-4 pt-10 md:px-0 md:pt-16">

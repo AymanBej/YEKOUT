@@ -8,10 +8,37 @@ import type { Locale } from "@/lib/i18n";
 import { getSupabase } from "@/lib/supabase";
 
 const NAV = [
-  { href: "", label: "Tableau de bord", icon: "M4 13h6V4H4v9zm0 7h6v-5H4v5zm10 0h6v-9h-6v9zm0-16v5h6V4h-6z" },
-  { href: "commandes/", label: "Commandes", icon: "M6 7h12l-1 13H7L6 7zm3 0V5a3 3 0 016 0v2" },
-  { href: "produits/", label: "Produits", icon: "M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3zm0 0v18M4 7.5l8 4.5 8-4.5" },
+  {
+    href: "",
+    label: "Tableau de bord",
+    icon: "M4 13h6V4H4v9zm0 7h6v-5H4v5zm10 0h6v-9h-6v9zm0-16v5h6V4h-6z",
+  },
+  {
+    href: "commandes/",
+    label: "Commandes",
+    icon: "M6 7h12l-1 13H7L6 7zm3 0V5a3 3 0 016 0v2",
+  },
+  {
+    href: "produits/",
+    label: "Produits",
+    icon: "M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3zm0 0v18M4 7.5l8 4.5 8-4.5",
+  },
   { href: "categories/", label: "Catégories", icon: "M4 6h16M4 12h16M4 18h10" },
+  {
+    href: "sur-mesure/",
+    label: "Sur mesure",
+    icon: "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z",
+  },
+  {
+    href: "avis/",
+    label: "Avis",
+    icon: "M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z",
+  },
+  {
+    href: "codes-promo/",
+    label: "Codes promo",
+    icon: "M4 12V5h7l9 9-7 7-9-9zM8 8.5h.01",
+  },
   {
     href: "parametres/",
     label: "Paramètres",
@@ -19,19 +46,32 @@ const NAV = [
   },
 ] as const;
 
-const SOON = ["Codes promo", "Avis", "Sur mesure"];
+type Badges = { orders: number; requests: number; reviews: number };
+const BADGE_KEY: Record<string, keyof Badges> = {
+  "commandes/": "orders",
+  "sur-mesure/": "requests",
+  "avis/": "reviews",
+};
 
-/** Nombre de commandes « Nouvelle » (pastille du menu), rafraîchi chaque minute. */
-function useNewOrders() {
-  const [n, setN] = useState(0);
+/** Pastilles du menu (nouvelles commandes, demandes, avis à valider), rafraîchies chaque minute. */
+function useBadges(): Badges {
+  const [b, setB] = useState<Badges>({ orders: 0, requests: 0, reviews: 0 });
   useEffect(() => {
     let alive = true;
-    const load = () =>
-      getSupabase()
-        .rpc("admin_order_counts")
-        .then(({ data }) => {
-          if (alive && data) setN(Number((data as Record<string, number>).nouvelle ?? 0));
+    const load = async () => {
+      const sb = getSupabase();
+      const { data, error } = await sb.rpc("admin_badges");
+      if (!alive) return;
+      if (!error && data) return setB(data as Badges);
+      // Migration 005 pas encore exécutée : seulement les commandes
+      const c = await sb.rpc("admin_order_counts");
+      if (alive && c.data)
+        setB({
+          orders: Number((c.data as Record<string, number>).nouvelle ?? 0),
+          requests: 0,
+          reviews: 0,
         });
+    };
     load();
     const id = window.setInterval(load, 60_000);
     window.addEventListener("yk-orders-changed", load);
@@ -41,18 +81,16 @@ function useNewOrders() {
       window.removeEventListener("yk-orders-changed", load);
     };
   }, []);
-  return n;
+  return b;
 }
 
-function NewOrdersBadge({ active }: { active: boolean }) {
-  const n = useNewOrders();
+function CountBadge({ n, active }: { n: number; active: boolean }) {
   if (!n) return null;
   return (
     <span
       className={`ms-auto inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-xs font-bold ${
         active ? "bg-white text-yk-principal" : "bg-yk-principal text-white"
       }`}
-      aria-label={`${n} nouvelle${n > 1 ? "s" : ""}`}
     >
       {n}
     </span>
@@ -60,6 +98,48 @@ function NewOrdersBadge({ active }: { active: boolean }) {
 }
 
 /** Cadre commun de l'espace admin : menu + protection d'accès. */
+function NavLinks({ base, pathname }: { base: string; pathname: string }) {
+  const badges = useBadges();
+  return (
+    <>
+      {NAV.map((item) => {
+        const href = base + item.href;
+        const active =
+          item.href === ""
+            ? pathname === base || pathname === base.slice(0, -1)
+            : pathname.startsWith(href);
+        return (
+          <a
+            key={item.label}
+            href={href}
+            aria-current={active ? "page" : undefined}
+            className={`flex min-h-11 shrink-0 items-center gap-3 rounded-xl px-4 text-sm font-medium transition-colors ${
+              active
+                ? "bg-yk-principal text-white"
+                : "text-yk-nuit hover:bg-yk-doux"
+            }`}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              className="h-5 w-5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              aria-hidden="true"
+            >
+              <path d={item.icon} strokeLinejoin="round" />
+            </svg>
+            {item.label}
+            {BADGE_KEY[item.href] && (
+              <CountBadge n={badges[BADGE_KEY[item.href]]} active={active} />
+            )}
+          </a>
+        );
+      })}
+    </>
+  );
+}
+
 export function AdminShell({
   locale,
   children,
@@ -73,39 +153,23 @@ export function AdminShell({
   return (
     <AdminGuard locale={locale}>
       {(user, signOut) => (
-        <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6 lg:flex-row lg:py-10" dir="ltr" lang="fr">
+        <div
+          className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6 lg:flex-row lg:py-10"
+          dir="ltr"
+          lang="fr"
+        >
           <aside className="lg:w-56 lg:shrink-0 print:hidden">
-            <nav aria-label="Menu admin" className="flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible">
-              {NAV.map((item) => {
-                const href = base + item.href;
-                const active =
-                  item.href === "" ? pathname === base || pathname === base.slice(0, -1) : pathname.startsWith(href);
-                return (
-                  <a
-                    key={item.label}
-                    href={href}
-                    aria-current={active ? "page" : undefined}
-                    className={`flex min-h-11 shrink-0 items-center gap-3 rounded-xl px-4 text-sm font-medium transition-colors ${
-                      active ? "bg-yk-principal text-white" : "text-yk-nuit hover:bg-yk-doux"
-                    }`}
-                  >
-                    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-                      <path d={item.icon} strokeLinejoin="round" />
-                    </svg>
-                    {item.label}
-                    {item.href === "commandes/" && <NewOrdersBadge active={active} />}
-                  </a>
-                );
-              })}
-              <div className="hidden px-4 pt-6 text-xs uppercase tracking-widest text-yk-secondaire lg:block">Bientôt</div>
-              {SOON.map((label) => (
-                <span key={label} className="hidden min-h-9 items-center px-4 text-sm text-yk-secondaire/80 lg:flex">
-                  {label}
-                </span>
-              ))}
+            <nav
+              aria-label="Menu admin"
+              className="flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible"
+            >
+              <NavLinks base={base} pathname={pathname} />
             </nav>
             <div className="mt-4 hidden border-t border-yk-bordure pt-4 lg:block">
-              <p className="truncate px-4 text-xs text-yk-secondaire" title={user.email}>
+              <p
+                className="truncate px-4 text-xs text-yk-secondaire"
+                title={user.email}
+              >
                 {user.email}
               </p>
               <button
@@ -130,7 +194,13 @@ export function AdminShell({
 }
 
 /** Petit message de confirmation / d'erreur en bas de l'écran. */
-export function Toast({ message, kind = "ok" }: { message: string | null; kind?: "ok" | "error" }) {
+export function Toast({
+  message,
+  kind = "ok",
+}: {
+  message: string | null;
+  kind?: "ok" | "error";
+}) {
   if (!message) return null;
   return (
     <div
