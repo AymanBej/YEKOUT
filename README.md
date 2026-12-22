@@ -18,7 +18,7 @@ Site en **français, anglais et arabe**, avec un **espace admin** pour gérer le
 - [x] **Étape 2** — Admin produits (catégories, photos, stock, 3 langues)
 - [x] **Étape 3** — Site client (accueil, collection, fiche produit, panier, commande, confirmation)
 - [x] **Étape 4** — Admin commandes (états, fiche, bon imprimable, ajout manuel, export Excel, paramètres, alertes email, anti-robots)
-- [ ] Étape 5 — Suivi de commande, sur mesure, avis, codes promo
+- [x] **Étape 5** — Suivi de commande, demandes sur mesure (photos + alerte email), avis vérifiés, codes promo
 - [ ] Étape 6 — Finitions, confidentialité, référencement, mise en ligne
 
 ---
@@ -93,6 +93,9 @@ Quand une étape ajoute un fichier dans `supabase/migrations/`, exécutez-le dan
 | `002_details_produits.sql` | 2 | Matières (3 langues) et dimensions des produits |
 | `003_reglages_boutique.sql` | 3 | WhatsApp, Instagram, livraison 7 DT, catégorie Papillons, garde-fou « prix à 0 » |
 | `004_commandes.sql` | 4 | Liste des emails d'alerte, compteurs de commandes |
+| `005_avis_sur_mesure.sql` | 5 | Avis réservés aux clientes livrées, champs sur mesure (occasion, date, 3 photos), suivi enrichi |
+
+> Nouvelle installation : exécutez `schema.sql`, puis tous les fichiers de `migrations/` dans l'ordre.
 
 ## Alertes email et anti-robots (étape 4)
 

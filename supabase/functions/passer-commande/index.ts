@@ -12,10 +12,13 @@
 //  Secrets à ajouter dans Supabase → Edge Functions → Secrets :
 //    RESEND_API_KEY    clé API Resend               (obligatoire pour les emails)
 //    TURNSTILE_SECRET  clé secrète Turnstile        (obligatoire pour l'anti-robots)
-//    SITE_URL          ex. https://yekout.aymanbejaoui0.workers.dev  (facultatif)
+//    SITE_URL          ex. https://yekout.tn  (facultatif)
 //    ALERT_FROM        ex. Yekout <commandes@yekout.tn>              (facultatif)
 //
-//  Une alerte qui échoue n'annule JAMAIS la commande.
+//  Elle reçoit aussi les demandes « sur mesure » (étape 5) :
+//  { type: "sur-mesure", request: {...}, turnstileToken } → enregistrement + email.
+//
+//  Une alerte qui échoue n'annule JAMAIS la commande ni la demande.
 // =====================================================================
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 
@@ -112,24 +115,18 @@ function alertHtml(o: Order, site: string) {
   </div></body></html>`;
 }
 
-async function sendAlerts(admin: SupabaseClient, number: string) {
+async function alertRecipients(admin: SupabaseClient): Promise<string[]> {
+  const { data } = await admin.from("settings").select("alert_emails").eq("id", 1).single();
+  return (data?.alert_emails ?? []).filter((e: string) => /.+@.+\..+/.test(e));
+}
+
+const siteUrl = () => (Deno.env.get("SITE_URL") || "https://yekout.tn").replace(/\/+$/, "");
+
+/** Un envoi par adresse : si l'une est refusée, les autres partent quand même. */
+async function sendMail(to: string[], subject: string, html: string) {
   const key = Deno.env.get("RESEND_API_KEY");
-  if (!key) return;
-  const [{ data: order }, { data: settings }] = await Promise.all([
-    admin.from("orders")
-      .select("*, order_items(product_name, quantity, unit_price, line_total), shipping_rates(name_fr)")
-      .eq("number", number).single(),
-    admin.from("settings").select("alert_emails").eq("id", 1).single(),
-  ]);
-  const to: string[] = (settings?.alert_emails ?? []).filter((e: string) => /.+@.+\..+/.test(e));
-  if (!order || to.length === 0) return;
-
-  const site = (Deno.env.get("SITE_URL") || "https://yekout.aymanbejaoui0.workers.dev").replace(/\/+$/, "");
+  if (!key || to.length === 0) return;
   const from = Deno.env.get("ALERT_FROM") || "Yekout <onboarding@resend.dev>";
-  const html = alertHtml(order as Order, site);
-  const subject = `🛍️ Nouvelle commande ${order.number} — ${money(order.total)} — ${order.customer_name}`;
-
-  // Un envoi par adresse : si l'une est refusée, les autres partent quand même.
   await Promise.all(to.map(async (address) => {
     try {
       const res = await fetch("https://api.resend.com/emails", {
@@ -144,17 +141,111 @@ async function sendAlerts(admin: SupabaseClient, number: string) {
   }));
 }
 
+async function sendAlerts(admin: SupabaseClient, number: string) {
+  if (!Deno.env.get("RESEND_API_KEY")) return;
+  const [{ data: order }, to] = await Promise.all([
+    admin.from("orders")
+      .select("*, order_items(product_name, quantity, unit_price, line_total), shipping_rates(name_fr)")
+      .eq("number", number).single(),
+    alertRecipients(admin),
+  ]);
+  if (!order) return;
+  await sendMail(to, `🛍️ Nouvelle commande ${order.number} — ${money(order.total)} — ${order.customer_name}`,
+    alertHtml(order as Order, siteUrl()));
+}
+
+// ---------------------------------------------------------------------
+// Demandes sur mesure
+// ---------------------------------------------------------------------
+type CustomRequest = {
+  id: string; name: string; phone: string; email: string | null; description: string; budget: string | null;
+  occasion: string | null; desired_date: string | null; photo_paths: string[]; locale: string;
+};
+
+function requestHtml(r: CustomRequest, photos: string[], site: string) {
+  const shown = r.phone.length === 8 ? r.phone.replace(/(\d{2})(\d{3})(\d{3})/, "$1 $2 $3") : r.phone;
+  const wa = `https://wa.me/${r.phone.length === 8 ? "216" + r.phone : r.phone}`;
+  const row = (label: string, value: string | null) => value ? `
+    <tr><td style="padding:6px 0;color:#5d728a;width:130px;vertical-align:top">${label}</td>
+    <td style="padding:6px 0">${esc(value)}</td></tr>` : "";
+  const date = r.desired_date ? new Date(r.desired_date + "T12:00:00Z").toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) : null;
+  const lang = { fr: "Français", en: "English", ar: "العربية" }[r.locale] ?? r.locale;
+  return `<!doctype html><html><body style="margin:0;background:#eef3f8;font-family:Arial,Helvetica,sans-serif;color:#2c4058">
+  <div style="max-width:560px;margin:0 auto;padding:24px 16px">
+    <p style="margin:0 0 16px;font-family:Georgia,serif;font-size:22px;letter-spacing:4px;color:#4a6a8c;text-align:center">YEKOUT</p>
+    <div style="background:#fff;border-radius:16px;padding:24px;border:1px solid #d6e1ec">
+      <p style="margin:0;color:#5d728a;font-size:13px;text-transform:uppercase;letter-spacing:1px">Demande sur mesure</p>
+      <h1 style="margin:4px 0 16px;font-size:24px">${esc(r.name)}</h1>
+      <p style="margin:0 0 16px;padding:14px;background:#eef3f8;border-radius:12px;white-space:pre-wrap">${esc(r.description)}</p>
+      <table style="width:100%;border-collapse:collapse;font-size:14px">
+        ${row("Occasion", r.occasion)}${row("Pour le", date)}${row("Budget", r.budget)}
+        ${row("Téléphone", shown)}${row("Email", r.email)}${row("Langue du site", lang)}
+      </table>
+      ${photos.length ? `<p style="margin:18px 0 8px;font-weight:700">Photos d'inspiration</p>
+        <p style="margin:0">${photos.map((u) => `<a href="${esc(u)}"><img src="${esc(u)}" alt="" width="150" style="width:150px;height:150px;object-fit:cover;border-radius:10px;margin:0 6px 6px 0;border:1px solid #d6e1ec"></a>`).join("")}</p>
+        <p style="margin:4px 0 0;color:#8aa6c2;font-size:12px">Liens valables 7 jours. Les photos restent visibles dans l'admin.</p>` : ""}
+      <p style="margin:18px 0 0">
+        <a href="tel:${esc(r.phone)}" style="display:inline-block;padding:10px 16px;border-radius:999px;background:#4a6a8c;color:#fff;text-decoration:none;font-weight:700;margin-right:6px">Appeler</a>
+        <a href="${wa}" style="display:inline-block;padding:10px 16px;border-radius:999px;background:#25D366;color:#fff;text-decoration:none;font-weight:700">WhatsApp</a>
+      </p>
+      <p style="margin:24px 0 0;text-align:center">
+        <a href="${esc(site)}/fr/admin/sur-mesure/?id=${esc(r.id)}" style="display:inline-block;padding:12px 22px;border-radius:999px;background:#2c4058;color:#fff;text-decoration:none;font-weight:700">Ouvrir la demande</a>
+      </p>
+    </div>
+    <p style="text-align:center;color:#8aa6c2;font-size:12px;margin-top:16px">Alerte automatique du site Yekout</p>
+  </div></body></html>`;
+}
+
+const str = (v: unknown, max: number) => {
+  const s = typeof v === "string" ? v.trim() : "";
+  return s ? s.slice(0, max) : null;
+};
+
+async function handleCustomRequest(admin: SupabaseClient, input: Record<string, unknown>) {
+  const paths = Array.isArray(input.photo_paths)
+    ? (input.photo_paths as unknown[]).filter((p): p is string => typeof p === "string" && /^[a-z0-9-]+\/[a-z0-9-]+\.(webp|jpe?g|png)$/i.test(p)).slice(0, 3)
+    : [];
+  const date = typeof input.desired_date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(input.desired_date) ? input.desired_date : null;
+  const locale = ["fr", "en", "ar"].includes(String(input.locale)) ? String(input.locale) : "fr";
+  const row = {
+    name: str(input.name, 120), phone: str(input.phone, 30), email: str(input.email, 200),
+    description: str(input.description, 2000), budget: str(input.budget, 100), occasion: str(input.occasion, 60),
+    desired_date: date, photo_paths: paths, locale,
+  };
+  const { data, error } = await admin.from("custom_requests").insert(row).select().single();
+  if (error) return json({ error: error.message }, 400);
+
+  try {
+    if (Deno.env.get("RESEND_API_KEY")) {
+      const to = await alertRecipients(admin);
+      let photos: string[] = [];
+      if (paths.length) {
+        const { data: signed } = await admin.storage.from("custom-requests").createSignedUrls(paths, 7 * 24 * 3600);
+        photos = (signed ?? []).map((s) => s.signedUrl).filter(Boolean) as string[];
+      }
+      await sendMail(to, `✨ Demande sur mesure — ${data.name}${data.occasion ? " — " + data.occasion : ""}`,
+        requestHtml(data as CustomRequest, photos, siteUrl()));
+    }
+  } catch (e) {
+    console.error("Alerte sur mesure", e);
+  }
+  return json({ ok: true });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ error: "METHOD" }, 405);
 
-  let body: { order?: Record<string, unknown>; turnstileToken?: string };
+  let body: { type?: string; order?: Record<string, unknown>; request?: Record<string, unknown>; turnstileToken?: string };
   try {
     body = await req.json();
   } catch {
     return json({ error: "BAD_REQUEST" }, 400);
   }
-  if (!body?.order || typeof body.order !== "object") return json({ error: "BAD_REQUEST" }, 400);
+  const isRequest = body?.type === "sur-mesure";
+  if (isRequest ? !body.request || typeof body.request !== "object" : !body?.order || typeof body.order !== "object") {
+    return json({ error: "BAD_REQUEST" }, 400);
+  }
 
   const ip = req.headers.get("cf-connecting-ip") || req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || null;
   if (!(await verifyTurnstile(String(body.turnstileToken ?? ""), ip))) {
@@ -164,6 +255,8 @@ Deno.serve(async (req) => {
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
     auth: { persistSession: false },
   });
+
+  if (isRequest) return handleCustomRequest(admin, body.request!);
 
   // La source est toujours « site » ici : seules les commandes ajoutées par l'admin peuvent en changer.
   const order = { ...body.order };

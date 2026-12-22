@@ -6,8 +6,20 @@
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "yekout",
   "compatibility_date": "2026-12-01",
+  // Petit programme pour Google et les aperçus de partage (voir worker/index.js)
+  "main": "worker/index.js",
   "assets": {
     "directory": "./out",
-    "not_found_handling": "404-page"
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    // Seules les pages (pas les images ni les scripts) passent par le programme
+    "run_worker_first": ["/", "/sitemap.xml", "/robots.txt", "/fr/*", "/en/*", "/ar/*"]
+  },
+  "vars": {
+    // Valeurs publiques (les mêmes que celles du site) : rien de secret ici.
+    "SUPABASE_URL": "https://stiwughbxvudhkycqkoo.supabase.co",
+    "SUPABASE_KEY": "sb_publishable_kd8Klt-7NeLEcoR7iHnx1A_fkkgQ5GW",
+    // Adresse officielle du site : *.workers.dev et www.yekout.tn y redirigent.
+    "CANONICAL_ORIGIN": "https://yekout.tn"
   }
 }

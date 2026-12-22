@@ -98,7 +98,7 @@ export function formatPrice(value: number | null | undefined): string {
  * Une photo de téléphone (3–8 Mo) devient ~150–400 Ko : le site reste rapide
  * et l'espace gratuit Supabase (1 Go) suffit pour des milliers de photos.
  */
-export async function compressImage(file: File, maxSize = 1600, quality = 0.82): Promise<Blob> {
+export async function compressImage(file: File, maxSize = 1600, quality = 0.82, type = "image/webp"): Promise<Blob> {
   const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
   const scale = Math.min(1, maxSize / Math.max(bitmap.width, bitmap.height));
   const width = Math.round(bitmap.width * scale);
@@ -110,7 +110,9 @@ export async function compressImage(file: File, maxSize = 1600, quality = 0.82):
   if (!ctx) throw new Error("Canvas indisponible");
   ctx.drawImage(bitmap, 0, 0, width, height);
   bitmap.close();
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/webp", quality));
+  let blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, quality));
+  // Certains Safari ne savent pas créer de WebP : ils renvoient un PNG lourd → JPEG à la place
+  if (blob && blob.type !== type) blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
   if (!blob) throw new Error("Compression impossible");
   return blob;
 }
@@ -118,10 +120,10 @@ export async function compressImage(file: File, maxSize = 1600, quality = 0.82):
 /** Compresse puis envoie une photo ; renvoie son chemin dans le stockage. */
 export async function uploadPhoto(productId: string, file: File): Promise<string> {
   const blob = await compressImage(file);
-  const path = `${productId}/${crypto.randomUUID()}.webp`;
+  const path = `${productId}/${crypto.randomUUID()}.${blob.type === "image/webp" ? "webp" : "jpg"}`;
   const { error } = await getSupabase()
     .storage.from(PHOTO_BUCKET)
-    .upload(path, blob, { contentType: "image/webp", cacheControl: "31536000", upsert: false });
+    .upload(path, blob, { contentType: blob.type, cacheControl: "31536000", upsert: false });
   if (error) throw error;
   return path;
 }
@@ -288,3 +290,70 @@ export function normalizePhone(value: string): string {
   if (d.startsWith("216") && d.length === 11) d = d.slice(3);
   return d;
 }
+
+// ---------------------------------------------------------------------
+// Sur mesure, avis, codes promo
+// ---------------------------------------------------------------------
+export type RequestStatus = "nouvelle" | "en_discussion" | "acceptee" | "refusee" | "terminee";
+export const REQUEST_STATUSES: RequestStatus[] = ["nouvelle", "en_discussion", "acceptee", "terminee", "refusee"];
+export const REQUEST_STATUS_LABELS: Record<RequestStatus, string> = {
+  nouvelle: "Nouvelle",
+  en_discussion: "En discussion",
+  acceptee: "Acceptée",
+  terminee: "Terminée",
+  refusee: "Refusée",
+};
+export const REQUEST_STATUS_STYLE: Record<RequestStatus, string> = {
+  nouvelle: "bg-sky-100 text-sky-900",
+  en_discussion: "bg-amber-50 text-amber-900",
+  acceptee: "bg-indigo-50 text-indigo-900",
+  terminee: "bg-emerald-50 text-emerald-800",
+  refusee: "bg-zinc-100 text-zinc-600",
+};
+
+export type CustomRequest = {
+  id: string;
+  name: string;
+  phone: string;
+  email: string | null;
+  description: string;
+  budget: string | null;
+  occasion: string | null;
+  desired_date: string | null;
+  photo_path: string | null;
+  photo_paths: string[] | null;
+  status: RequestStatus;
+  admin_note: string | null;
+  locale: "fr" | "en" | "ar";
+  created_at: string;
+};
+
+export type AdminReview = {
+  id: string;
+  product_id: string | null;
+  order_id: string | null;
+  customer_name: string;
+  rating: number;
+  comment: string | null;
+  is_approved: boolean;
+  locale: "fr" | "en" | "ar";
+  created_at: string;
+  products?: { name_fr: string; slug: string } | null;
+  orders?: { number: string } | null;
+};
+
+export type PromoCode = {
+  id: string;
+  code: string;
+  type: "pourcentage" | "montant";
+  value: number;
+  min_order: number;
+  starts_at: string | null;
+  ends_at: string | null;
+  max_uses: number | null;
+  used_count: number;
+  is_active: boolean;
+  created_at: string;
+};
+
+export const LOCALE_LABELS: Record<string, string> = { fr: "FR", en: "EN", ar: "AR" };

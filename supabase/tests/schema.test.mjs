@@ -18,7 +18,7 @@ await db.exec(`
   create table auth.users (id uuid primary key, email text);
   create function auth.uid() returns uuid language sql stable as
     $$ select nullif(current_setting('request.jwt.sub', true), '')::uuid $$;
-  create table storage.buckets (id text primary key, name text, public boolean);
+  create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
   create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text);
   alter table storage.objects enable row level security;
   grant usage on schema public, auth, storage to anon, authenticated;
@@ -115,8 +115,8 @@ await as("anon", null, async () => {
 
   await q(`insert into custom_requests (name, phone, description) values ('Amel','+216 98 765 432','Une broche hirondelle bleue')`);
   ok((await q(`select * from custom_requests`)).length === 0, "visiteur : envoie une demande sur mesure mais ne peut pas les lire");
-  await q(`insert into reviews (customer_name, rating, comment) values ('Amel', 5, 'Magnifique')`);
-  ok((await q(`select * from reviews`)).length === 0, "avis non validé : invisible");
+  await expectErr(() => q(`insert into reviews (customer_name, rating, comment) values ('Amel', 5, 'Magnifique')`),
+    /row-level security|permission/, "avis direct sans commande : refusé");
 });
 
 // --- Autre compte connecté, non admin ---
@@ -143,8 +143,7 @@ await as("authenticated", ADMIN, async () => {
     source: "instagram", items: [{ product_id: prods.cachee, quantity: 1 }] })]))[0].r;
   ok(/^YK-\d{4}$/.test(man.number), "admin : ajout manuel d'une commande (source Instagram) → " + man.number);
   ok((await q(`select source from orders where number=$1`, [man.number]))[0].source === "instagram", "source enregistrée");
-  ok((await q(`select * from custom_requests`)).length === 1 && (await q(`select * from reviews`)).length === 1,
-     "admin : voit les demandes sur mesure et les avis à valider");
+  ok((await q(`select * from custom_requests`)).length === 1, "admin : voit les demandes sur mesure");
 });
 
 // --- Étape 4 : compteurs, emails d'alerte, verrouillage ---
@@ -176,5 +175,47 @@ await as("anon", null, async () => {
     customer_name: "Cliente", customer_phone: "22333444", governorate: "sfax", address: "Adresse test",
     items: [{ product_id: prods.grenade, quantity: 1 }] })]))[0].r;
   ok(/^YK-/.test(r.number), "déverrouillé : le visiteur peut de nouveau commander");
+});
+
+// --- Étape 5 : avis vérifiés, suivi, sur mesure ---
+const manNum = await as("authenticated", ADMIN, async () => {
+  const n = (await q(`select number from orders where source='instagram' order by created_at limit 1`))[0].number;
+  await q(`update orders set status='livree' where number=$1`, [n]);
+  return n;
+});
+const review = (num, phone, pid) => q(`select submit_review($1, $2, $3::uuid, 'Amel', 5, 'Magnifique', 'ar') r`, [num, phone, pid]);
+await as("anon", null, async () => {
+  await expectErr(() => review("YK-0001", "22333444", prods.grenade), /NOT_DELIVERED/, "avis : commande annulée → refusé");
+  await expectErr(() => review(manNum, "99999999", prods.cachee), /ORDER_NOT_FOUND/, "avis : mauvais téléphone → refusé");
+  await expectErr(() => review(manNum, "50111222", prods.grenade), /PRODUCT_NOT_IN_ORDER/, "avis : produit pas dans la commande → refusé");
+  ok((await review(manNum.toLowerCase(), "+216 50 111 222", prods.cachee))[0].r.ok === true, "avis : cliente livrée → enregistré");
+  await expectErr(() => review(manNum, "50111222", prods.cachee), /ALREADY_REVIEWED/, "avis : un seul par produit et par commande");
+  ok((await q(`select * from reviews`)).length === 0, "avis : invisible tant qu'il n'est pas validé");
+  const t = (await q(`select track_order($1, '50111222') t`, [manNum]))[0].t;
+  ok(t.items[0].reviewed === true && t.items[0].slug === "cachee", "suivi : indique l'avis déjà donné");
+});
+await as("authenticated", ADMIN, async () => {
+  const b = (await q(`select admin_badges() b`))[0].b;
+  ok(b.reviews === 1 && b.requests >= 1, "admin : pastilles " + JSON.stringify(b));
+  await q(`update reviews set is_approved = true`);
+});
+await as("anon", null, async () => {
+  const r = await q(`select customer_name, rating, locale from reviews`);
+  ok(r.length === 1 && r[0].locale === "ar", "avis validé : visible par tous");
+  await expectErr(() => q(`select admin_badges()`), /FORBIDDEN|permission/, "visiteur : pastilles refusées");
+  await q(`insert into custom_requests (name, phone, description, occasion, desired_date, photo_paths)
+           values ('Rim','22111333','Une broche pour mon mariage en bleu','Mariage','2027-06-01', array['a.webp','b.webp'])`);
+  await expectErr(() => q(`insert into custom_requests (name, phone, description, photo_paths)
+           values ('Rim','22111333','Trop de photos pour une demande', array['a','b','c','d'])`), /photos_max/, "sur mesure : 3 photos maximum");
+});
+await db.exec(readFileSync(new URL("../securite/verrouiller_commandes.sql", import.meta.url), "utf8"));
+await as("anon", null, async () => {
+  await expectErr(() => q(`insert into custom_requests (name, phone, description) values ('Robot','22111333','Spam spam spam spam')`),
+    /row-level security/, "verrouillé : demande sur mesure directe refusée");
+});
+await db.exec(readFileSync(new URL("../securite/deverrouiller_commandes.sql", import.meta.url), "utf8"));
+await as("anon", null, async () => {
+  await q(`insert into custom_requests (name, phone, description) values ('Rim','22111333','Une autre idée de broche')`);
+  ok(true, "déverrouillé : demande sur mesure directe acceptée");
 });
 console.log(process.exitCode ? "\nDES TESTS ONT ÉCHOUÉ" : "\nTous les tests sont passés.");

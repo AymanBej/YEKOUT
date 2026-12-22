@@ -8,7 +8,9 @@ import { useShop } from "@/components/shop/ShopProvider";
 import { FadeImage, Icon } from "@/components/shop/ui";
 import { getDict, type Locale } from "@/lib/i18n";
 import { collectionHref, instagramLink, maxQuantity, money, productHref, tr, whatsappLink } from "@/lib/shop";
+import { getExtraText } from "@/lib/extraText";
 import { getShopText } from "@/lib/shopText";
+import { getInfoText, infoPath } from "@/lib/infoText";
 
 /** En-tête, panier latéral, pied de page et bouton WhatsApp de la boutique. */
 export function SiteChrome({ locale, children }: { locale: Locale; children: React.ReactNode }) {
@@ -44,11 +46,12 @@ export function SiteChrome({ locale, children }: { locale: Locale; children: Rea
   }
 
   const wa = whatsappLink(shop.settings?.whatsapp ?? null, locale === "ar" ? "مرحبًا!" : locale === "en" ? "Hello!" : "Bonjour !");
-  const customWa = whatsappLink(
-    shop.settings?.whatsapp ?? null,
-    locale === "ar" ? "مرحبًا! أريد دبوسًا حسب الطلب:" : locale === "en" ? "Hello! I would like a custom brooch:" : "Bonjour ! J'aimerais une broche sur mesure :",
-  );
+  const x = getExtraText(locale);
   const ig = instagramLink(shop.settings?.instagram ?? null);
+  const info = getInfoText(locale);
+  // Bouton WhatsApp flottant : partout sauf pendant la commande ; au-dessus de la barre d'achat sur la fiche produit (mobile)
+  const showWa = wa && !pathname.includes("/commande") && !pathname.includes("/merci");
+  const onProduct = pathname.includes("/produit");
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -70,7 +73,8 @@ export function SiteChrome({ locale, children }: { locale: Locale; children: Rea
           </a>
           <nav className="hidden items-center gap-8 text-[15px] font-medium md:flex" aria-label="Navigation">
             <a href={collectionHref(locale)} className="hover:text-yk-principal">{t.nav.collection}</a>
-            {customWa && <a href={customWa} target="_blank" rel="noopener noreferrer" className="hover:text-yk-principal">{t.nav.custom}</a>}
+            <a href={`/${locale}/sur-mesure/`} className="hover:text-yk-principal">{t.nav.custom}</a>
+            <a href={`/${locale}/suivi/`} className="hover:text-yk-principal">{x.navTrack}</a>
           </nav>
           <div className="flex items-center gap-1">
             <div className="hidden md:block">
@@ -93,7 +97,7 @@ export function SiteChrome({ locale, children }: { locale: Locale; children: Rea
         </div>
       </header>
 
-      <MobileMenu open={menuOpen} onClose={() => setMenuOpen(false)} locale={locale} customWa={customWa} />
+      <MobileMenu open={menuOpen} onClose={() => setMenuOpen(false)} locale={locale} />
       <CartDrawer locale={locale} />
 
       <main id="contenu" className="flex-1">{children}</main>
@@ -105,6 +109,20 @@ export function SiteChrome({ locale, children }: { locale: Locale; children: Rea
               YEKOUT <span className="tracking-normal" style={{ fontFamily: "var(--font-arabe)" }}>ياقوت</span>
             </p>
             <p className="font-titre mt-1 text-lg italic text-yk-principal">« {getDict(locale).slogan} »</p>
+          </div>
+          <div className="mt-6 grid grid-cols-2 gap-x-8 text-sm font-medium md:mt-1">
+            <nav className="flex flex-col items-center md:items-start" aria-label={t.nav.collection}>
+              <a href={collectionHref(locale)} className="inline-flex min-h-10 items-center hover:text-yk-principal">{t.nav.collection}</a>
+              <a href={`/${locale}/sur-mesure/`} className="inline-flex min-h-10 items-center hover:text-yk-principal">{t.nav.custom}</a>
+              <a href={`/${locale}/suivi/`} className="inline-flex min-h-10 items-center hover:text-yk-principal">{x.navTrack}</a>
+              <a href={`/${locale}${infoPath.about}`} className="inline-flex min-h-10 items-center hover:text-yk-principal">{info.nav.about}</a>
+            </nav>
+            <nav className="flex flex-col items-center md:items-start" aria-label={info.nav.info}>
+              <a href={`/${locale}${infoPath.delivery}`} className="inline-flex min-h-10 items-center hover:text-yk-principal">{info.nav.delivery}</a>
+              <a href={`/${locale}${infoPath.faq}`} className="inline-flex min-h-10 items-center hover:text-yk-principal">{info.nav.faq}</a>
+              <a href={`/${locale}${infoPath.faq}#entretien`} className="inline-flex min-h-10 items-center hover:text-yk-principal">{info.nav.care}</a>
+              <a href={`/${locale}${infoPath.privacy}`} className="inline-flex min-h-10 items-center hover:text-yk-principal">{info.nav.privacy}</a>
+            </nav>
           </div>
           <div className="mt-6 flex flex-wrap items-center justify-center gap-3 md:mt-0">
             {ig && (
@@ -127,15 +145,16 @@ export function SiteChrome({ locale, children }: { locale: Locale; children: Rea
         </div>
       </footer>
 
-      {wa && !pathname.includes("/produit") && !pathname.includes("/commande") && !pathname.includes("/merci") && (
+      {showWa && (
         <a
           href={wa}
           target="_blank"
           rel="noopener noreferrer"
           aria-label="WhatsApp"
-          className="fixed bottom-5 end-5 z-20 flex h-14 w-14 items-center justify-center rounded-full bg-yk-principal text-white shadow-[0_8px_20px_rgba(44,64,88,0.3)] transition-transform hover:scale-105 motion-reduce:transition-none"
+          className={`fixed end-4 z-20 flex h-14 items-center gap-2 rounded-full bg-[#1f9e57] px-4 text-white shadow-[0_8px_20px_rgba(31,158,87,0.35)] transition-transform hover:scale-105 motion-reduce:transition-none md:bottom-6 md:end-6 ${onProduct ? "bottom-28" : "bottom-5"}`}
         >
           <Icon name="chat" className="h-7 w-7" />
+          <span className="hidden text-sm font-semibold md:inline">WhatsApp</span>
         </a>
       )}
     </div>
@@ -195,7 +214,7 @@ function Sheet({
   );
 }
 
-function MobileMenu({ open, onClose, locale, customWa }: { open: boolean; onClose: () => void; locale: Locale; customWa: string | null }) {
+function MobileMenu({ open, onClose, locale }: { open: boolean; onClose: () => void; locale: Locale }) {
   const t = getShopText(locale);
   return (
     <Sheet open={open} onClose={onClose} side="start" label={t.nav.menu}>
@@ -208,11 +227,11 @@ function MobileMenu({ open, onClose, locale, customWa }: { open: boolean; onClos
       <nav className="flex flex-col p-4 text-lg" aria-label="Navigation">
         <a href={`/${locale}/`} className="flex min-h-14 items-center border-b border-yk-doux">{t.nav.home}</a>
         <a href={collectionHref(locale)} className="flex min-h-14 items-center border-b border-yk-doux">{t.nav.collection}</a>
-        {customWa && (
-          <a href={customWa} target="_blank" rel="noopener noreferrer" className="flex min-h-14 items-center border-b border-yk-doux">
-            {t.nav.custom}
-          </a>
-        )}
+        <a href={`/${locale}/sur-mesure/`} className="flex min-h-14 items-center border-b border-yk-doux">{t.nav.custom}</a>
+        <a href={`/${locale}/suivi/`} className="flex min-h-14 items-center border-b border-yk-doux">{getExtraText(locale).navTrack}</a>
+        <a href={`/${locale}${infoPath.about}`} className="flex min-h-14 items-center border-b border-yk-doux">{getInfoText(locale).nav.about}</a>
+        <a href={`/${locale}${infoPath.delivery}`} className="flex min-h-12 items-center text-base text-yk-secondaire">{getInfoText(locale).nav.delivery}</a>
+        <a href={`/${locale}${infoPath.faq}`} className="flex min-h-12 items-center text-base text-yk-secondaire">{getInfoText(locale).nav.faq}</a>
       </nav>
       <div className="mt-auto p-4">
         <LanguageSwitcher current={locale} />

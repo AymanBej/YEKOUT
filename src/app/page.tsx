@@ -1,28 +1,21 @@
-"use client";
+import type { Metadata } from "next";
+import { RootRedirect } from "@/components/RootRedirect";
+import { buildMetadata } from "@/lib/seo";
 
-import { useEffect } from "react";
-import { defaultLocale, isLocale } from "@/lib/i18n";
+// "/" redirige vers /fr/, /en/ ou /ar/ ; pour Google, on indique les 3 versions.
+const base = buildMetadata(
+  "fr",
+  "/",
+  "Yekout ياقوت · Broches brodées main en cristal, Sfax",
+  "Broches brodées à la main en cristal, perles et sequins. Pièces uniques, paiement à la livraison partout en Tunisie.",
+);
 
-// Page racine "/" : redirige vers la langue du navigateur (fr, en ou ar).
-export default function RootRedirect() {
-  useEffect(() => {
-    let target = defaultLocale as string;
-    try {
-      const saved = window.localStorage.getItem("yk-locale");
-      const nav = (navigator.language || "").slice(0, 2).toLowerCase();
-      if (saved && isLocale(saved)) target = saved;
-      else if (isLocale(nav)) target = nav;
-    } catch {
-      /* stockage indisponible : on garde le français */
-    }
-    window.location.replace(`/${target}/`);
-  }, []);
+export const metadata: Metadata = {
+  ...base,
+  alternates: { languages: base.alternates?.languages },
+  robots: { index: false, follow: true },
+};
 
-  return (
-    <main className="flex min-h-screen items-center justify-center">
-      <a href={`/${defaultLocale}/`} className="text-yk-principal underline">
-        Yekout ياقوت
-      </a>
-    </main>
-  );
+export default function Page() {
+  return <RootRedirect />;
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { getInfoText, infoPath } from "@/lib/infoText";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useShop } from "@/components/shop/ShopProvider";
@@ -18,6 +19,8 @@ import {
   type ShopCategory,
   type ShopProduct,
 } from "@/lib/shop";
+import { ProductReviews, ReviewSummary } from "@/components/shop/ProductReviews";
+import { fetchReviews, type PublicReview } from "@/lib/requests";
 import { getShopText } from "@/lib/shopText";
 import { isSupabaseConfigured } from "@/lib/supabase";
 
@@ -27,6 +30,7 @@ export function ProductView({ locale }: { locale: Locale }) {
   const shop = useShop();
   const [product, setProduct] = useState<ShopProduct | null | undefined>(undefined);
   const [related, setRelated] = useState<ShopProduct[]>([]);
+  const [reviews, setReviews] = useState<PublicReview[]>([]);
   const [category, setCategory] = useState<ShopCategory | null>(null);
   const [slide, setSlide] = useState(0);
   const [added, setAdded] = useState(false);
@@ -42,6 +46,7 @@ export function ProductView({ locale }: { locale: Locale }) {
         setProduct(p);
         if (!p) return;
         document.title = `${tr(p, "name", locale)} · Yekout ياقوت`;
+        fetchReviews(p.id).then((r) => alive && setReviews(r)).catch(() => {});
         const [all, cats] = await Promise.all([fetchProducts(), fetchCategories()]);
         if (!alive) return;
         setCategory(cats.find((c) => c.id === p.category_id) ?? null);
@@ -185,6 +190,7 @@ export function ProductView({ locale }: { locale: Locale }) {
             <span className="text-lg text-yk-secondaire line-through">{money(product.compare_at_price, locale)}</span>
           )}
         </p>
+        <ReviewSummary reviews={reviews} locale={locale} />
 
         {available && (
           <p className="mt-4 flex items-center gap-2 rounded-2xl bg-white px-4 py-3 text-sm">
@@ -206,6 +212,18 @@ export function ProductView({ locale }: { locale: Locale }) {
           )}
           <div className="flex justify-between gap-4 py-3"><dt className="text-yk-secondaire">{t.product.delivery}</dt><dd className="text-end font-medium">{t.product.deliveryValue(fee)}</dd></div>
           <div className="flex justify-between gap-4 py-3"><dt className="text-yk-secondaire">{t.product.payment}</dt><dd className="text-end font-medium">{t.product.paymentValue}</dd></div>
+          <div className="flex justify-between gap-4 py-3">
+            <dt className="text-yk-secondaire">{getInfoText(locale).nav.care}</dt>
+            <dd className="text-end font-medium">
+              <a href={`/${locale}${infoPath.faq}#entretien`} className="text-yk-principal underline underline-offset-2">{locale === "ar" ? "نصائح العناية" : locale === "en" ? "Care tips" : "Nos conseils"}</a>
+            </dd>
+          </div>
+          <div className="flex justify-between gap-4 py-3">
+            <dt className="text-yk-secondaire">{locale === "ar" ? "الاستبدال" : locale === "en" ? "Exchange" : "Échange"}</dt>
+            <dd className="text-end font-medium">
+              <a href={`/${locale}${infoPath.delivery}`} className="text-yk-principal underline underline-offset-2">{locale === "ar" ? "في حالة عيب، خلال 3 أيام" : locale === "en" ? "If defective, within 3 days" : "Si défaut, sous 3 jours"}</a>
+            </dd>
+          </div>
         </dl>
 
         {/* Bouton sur ordinateur */}
@@ -227,6 +245,8 @@ export function ProductView({ locale }: { locale: Locale }) {
       </div>
 
       </div>
+
+      <ProductReviews reviews={reviews} locale={locale} />
 
       {related.length > 0 && (
         <section className="px-4 pt-10 md:px-0 md:pt-16">
