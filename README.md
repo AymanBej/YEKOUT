@@ -19,7 +19,10 @@ Site en **français, anglais et arabe**, avec un **espace admin** pour gérer le
 - [x] **Étape 3** — Site client (accueil, collection, fiche produit, panier, commande, confirmation)
 - [x] **Étape 4** — Admin commandes (états, fiche, bon imprimable, ajout manuel, export Excel, paramètres, alertes email, anti-robots)
 - [x] **Étape 5** — Suivi de commande, demandes sur mesure (photos + alerte email), avis vérifiés, codes promo
-- [ ] Étape 6 — Finitions, confidentialité, référencement, mise en ligne
+- [x] **Étape 6** — Pages À propos / Livraison / FAQ / Confidentialité, référencement Google, bouton WhatsApp, page 404
+- [x] **Domaine** — https://yekout.tn (Cloudflare), anciennes adresses redirigées
+
+➡️ **Guide complet (réinstallation, entretien, où modifier quoi) : [`GUIDE-COMPLET.md`](GUIDE-COMPLET.md)**
 
 ---
 
