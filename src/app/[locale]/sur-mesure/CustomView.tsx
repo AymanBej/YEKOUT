@@ -150,7 +150,7 @@ export function CustomView({ locale }: { locale: Locale }) {
     <div className="mx-auto max-w-5xl px-4 pt-8 md:pt-14">
       <div className="grid gap-10 md:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
         {/* Présentation */}
-        <div className="md:sticky md:top-24 md:self-start">
+        <div>
           <p className="text-[11px] uppercase tracking-[0.25em] text-yk-secondaire">{t.kicker}</p>
           <h1 className="font-titre mt-2 text-4xl font-semibold leading-tight md:text-5xl">{t.title}</h1>
           <p className="mt-4 leading-relaxed text-yk-secondaire">{t.intro}</p>
@@ -164,6 +164,16 @@ export function CustomView({ locale }: { locale: Locale }) {
               </li>
             ))}
           </ol>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/sur-mesure.svg"
+            alt=""
+            width={800}
+            height={1000}
+            loading="lazy"
+            className="mt-8 hidden aspect-[4/5] w-full rounded-b-[28px] object-cover md:block"
+            style={{ borderTopLeftRadius: "50% 40%", borderTopRightRadius: "50% 40%" }}
+          />
         </div>
 
         {/* Formulaire */}
