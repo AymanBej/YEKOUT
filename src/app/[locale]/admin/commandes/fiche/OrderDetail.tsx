@@ -56,6 +56,8 @@ function Detail({ locale }: { locale: Locale }) {
   const [order, setOrder] = useState<Order | null | undefined>(undefined);
   const [history, setHistory] = useState<StatusEvent[]>([]);
   const [rates, setRates] = useState<ShippingRate[]>([]);
+  // Coordonnées de la boutique (Admin → Paramètres) pour le bon de livraison
+  const [shopInfo, setShopInfo] = useState<{ instagram: string | null; whatsapp: string | null }>({ instagram: null, whatsapp: null });
   const [busy, setBusy] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -78,11 +80,14 @@ function Detail({ locale }: { locale: Locale }) {
   const load = useCallback(async () => {
     if (!id) return;
     const sb = getSupabase();
-    const [o, h, r] = await Promise.all([
+    const [o, h, r, st] = await Promise.all([
       sb.from("orders").select("*, order_items(*), shipping_rates(name_fr)").eq("id", id).maybeSingle(),
       sb.from("order_status_history").select("*").eq("order_id", id).order("created_at"),
       sb.from("shipping_rates").select("*").order("position"),
+      sb.from("settings").select("instagram, whatsapp").eq("id", 1).maybeSingle(),
     ]);
+    const info = st.data as { instagram: string | null; whatsapp: string | null } | null;
+    setShopInfo({ instagram: info?.instagram?.trim() || null, whatsapp: info?.whatsapp?.trim() || null });
     if (o.error) notify(orderErrorText(o.error), "error");
     const data = (o.data as Order) ?? null;
     setOrder(data);
@@ -482,7 +487,11 @@ function Detail({ locale }: { locale: Locale }) {
           <div className="flex justify-between border-t border-black pt-1 text-base font-bold"><span>Total</span><span>{formatPrice(order.total)}</span></div>
         </div>
         {order.note && <p className="mt-6"><b>Message de la cliente :</b> {order.note}</p>}
-        <p className="mt-10 text-center text-xs">Merci pour votre confiance 💎 Yekout · Fait main à Sfax · instagram.com/creation.mimi.2</p>
+        <p className="mt-10 text-center text-xs">
+          Merci pour votre confiance 💎 Yekout · Fait main à Sfax · yekout.tn
+          {shopInfo.instagram ? ` · instagram.com/${shopInfo.instagram.replace(/^@/, "").replace(/^https?:\/\/(www\.)?instagram\.com\//, "").replace(/\/$/, "")}` : ""}
+          {shopInfo.whatsapp ? ` · WhatsApp ${formatPhone(shopInfo.whatsapp.replace(/^\+?216/, ""))}` : ""}
+        </p>
       </div>
 
       <Toast message={toast?.message ?? null} kind={toast?.kind} />

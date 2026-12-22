@@ -47,7 +47,6 @@ export function StoreJsonLd({ locale }: { locale: Locale }) {
         areaServed: "TN",
         currenciesAccepted: "TND",
         paymentAccepted: "Cash",
-        sameAs: ["https://www.instagram.com/creation.mimi.2/"],
       }}
     />
   );
