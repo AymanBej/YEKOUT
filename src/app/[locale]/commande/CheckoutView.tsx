@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useShop, type CartLine } from "@/components/shop/ShopProvider";
+import { regularOf, useShop, type CartLine } from "@/components/shop/ShopProvider";
+import { getPromoText } from "@/lib/promoText";
 import { FadeImage, Icon } from "@/components/shop/ui";
 import type { Locale } from "@/lib/i18n";
 import { canOrder, collectionHref, fetchProducts, fetchShippingRates, maxQuantity, money, tr, type ShippingRate } from "@/lib/shop";
@@ -50,7 +51,7 @@ export function CheckoutView({ locale }: { locale: Locale }) {
             removed = true;
             continue;
           }
-          next.push({ ...line, price: p.price, stock: p.stock, is_unique: p.is_unique, photo: p.photos[0] ?? line.photo, quantity: Math.min(line.quantity, maxQuantity(p)) });
+          next.push({ ...line, price: p.price, regular: regularOf(p), stock: p.stock, is_unique: p.is_unique, photo: p.photos[0] ?? line.photo, quantity: Math.min(line.quantity, maxQuantity(p)) });
         }
         shop.replaceLines(next);
         if (removed) setNotice(t.errUnavailable);
@@ -82,14 +83,16 @@ export function CheckoutView({ locale }: { locale: Locale }) {
 
   async function applyPromo() {
     if (!promo.trim()) return;
-    const { data } = await getSupabase().rpc("validate_promo", { p_code: promo.trim(), p_subtotal: shop.subtotal });
-    const r = data as { valid: boolean; discount: number } | null;
+    const sb = getSupabase();
+    let res = await sb.rpc("validate_promo", { p_code: promo.trim(), p_subtotal: shop.subtotal, p_eligible: shop.eligibleSubtotal });
+    if (res.error) res = await sb.rpc("validate_promo", { p_code: promo.trim(), p_subtotal: shop.subtotal }); // migration 007 pas encore installée
+    const r = res.data as { valid: boolean; discount: number; reason?: string | null } | null;
     if (r?.valid) {
       setDiscount(Number(r.discount));
       setPromoMsg({ ok: true, text: t.promoOk(money(Number(r.discount), locale)) });
     } else {
       setDiscount(0);
-      setPromoMsg({ ok: false, text: t.promoBad });
+      setPromoMsg({ ok: false, text: r?.reason === "promo_only" ? getPromoText(locale).codeOnlyPromo : t.promoBad });
     }
   }
 
@@ -244,7 +247,10 @@ export function CheckoutView({ locale }: { locale: Locale }) {
                     <p className="line-clamp-2 text-sm font-medium">{tr(l, "name", locale)}</p>
                     <p className="text-xs text-yk-secondaire">× {l.quantity}</p>
                   </div>
-                  <span className="text-sm font-semibold">{money(l.price * l.quantity, locale)}</span>
+                  <span className="flex flex-col items-end text-sm">
+                    <span className={`font-semibold ${l.regular ? "text-[#b03a5b]" : ""}`}>{money(l.price * l.quantity, locale)}</span>
+                    {l.regular ? <span className="text-xs text-yk-secondaire line-through">{money(l.regular * l.quantity, locale)}</span> : null}
+                  </span>
                   <button type="button" onClick={() => shop.remove(l.productId)} aria-label={`${tc.remove} ${tr(l, "name", locale)}`}
                     className="flex h-9 w-9 items-center justify-center rounded-full text-yk-secondaire hover:bg-yk-doux">
                     <Icon name="close" className="h-4 w-4" />
@@ -260,6 +266,7 @@ export function CheckoutView({ locale }: { locale: Locale }) {
               <button type="button" onClick={applyPromo} className="min-h-12 rounded-2xl bg-yk-nuit px-4 text-sm font-semibold text-white">{t.apply}</button>
             </div>
             {promoMsg && <p className={`mt-2 text-sm ${promoMsg.ok ? "text-emerald-700" : "text-red-700"}`} aria-live="polite">{promoMsg.text}</p>}
+            {!promoMsg && shop.lines.some((l) => l.regular) && <p className="mt-2 text-xs text-yk-secondaire">{getPromoText(locale).codeNote}</p>}
 
             <dl className="mt-4 space-y-2 border-t border-yk-doux pt-4 text-sm">
               <div className="flex justify-between"><dt className="text-yk-secondaire">{t.subtotal}</dt><dd>{money(shop.subtotal, locale)}</dd></div>

@@ -273,7 +273,10 @@ function CartDrawer({ locale }: { locale: Locale }) {
                 <div className="flex min-w-0 flex-1 flex-col justify-between">
                   <div>
                     <p className="line-clamp-2 font-medium">{tr(l, "name", locale)}</p>
-                    <p className="text-sm font-semibold text-yk-principal">{money(l.price, locale)}</p>
+                    <p className="flex items-baseline gap-2 text-sm">
+                      <span className={`font-semibold ${l.regular ? "text-[#b03a5b]" : "text-yk-principal"}`}>{money(l.price, locale)}</span>
+                      {l.regular ? <span className="text-xs text-yk-secondaire line-through">{money(l.regular, locale)}</span> : null}
+                    </p>
                   </div>
                   <div className="flex items-center justify-between">
                     {maxQuantity(l) > 1 ? (

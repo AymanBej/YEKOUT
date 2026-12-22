@@ -1,10 +1,11 @@
 "use client";
 
+import { getPromoText, pctLabel } from "@/lib/promoText";
 import { getInfoText, infoPath } from "@/lib/infoText";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useShop } from "@/components/shop/ShopProvider";
-import { Badge, FadeImage, Icon, ProductCard } from "@/components/shop/ui";
+import { Badge, FadeImage, Icon, ProductCard, Countdown } from "@/components/shop/ui";
 import type { Locale } from "@/lib/i18n";
 import {
   canOrder,
@@ -184,12 +185,21 @@ export function ProductView({ locale }: { locale: Locale }) {
           {!available && <Badge tone="accent">{t.badge.soldOut}</Badge>}
         </div>
         <h1 className="font-titre mt-3 text-4xl font-semibold leading-tight md:text-5xl">{name}</h1>
-        <p className="mt-2 flex items-baseline gap-3">
-          <span className="text-2xl font-semibold text-yk-principal">{money(product.price, locale)}</span>
+        <p className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <span className={`text-2xl font-semibold ${product.compare_at_price && product.compare_at_price > product.price ? "text-[#b03a5b]" : "text-yk-principal"}`}>
+            {money(product.price, locale)}
+          </span>
           {product.compare_at_price && product.compare_at_price > product.price && (
             <span className="text-lg text-yk-secondaire line-through">{money(product.compare_at_price, locale)}</span>
           )}
+          {available && product.promo_percent !== null && <Badge tone="promo">{pctLabel(product.promo_percent, locale)}</Badge>}
         </p>
+        {available && product.compare_at_price && product.compare_at_price > product.price && (
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+            <span className="font-medium text-yk-profond">{getPromoText(locale).save(money(product.compare_at_price - product.price, locale))}</span>
+            <Countdown endsAt={product.promo_ends_at} locale={locale} />
+          </div>
+        )}
         <ReviewSummary reviews={reviews} locale={locale} />
 
         {available && (

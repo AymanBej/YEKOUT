@@ -218,4 +218,51 @@ await as("anon", null, async () => {
   await q(`insert into custom_requests (name, phone, description) values ('Rim','22111333','Une autre idée de broche')`);
   ok(true, "déverrouillé : demande sur mesure directe acceptée");
 });
+
+// --- Étape 7 : promotions ---
+const promo = await as("authenticated", ADMIN, async () => {
+  const marins = (await q(`insert into categories (slug, name_fr) values ('marins-test','Marins test') returning id`))[0].id;
+  const oiseaux = (await q(`select id from categories where slug='oiseaux'`))[0].id;
+  const ids = Object.fromEntries((await q(`insert into products (slug, category_id, name_fr, price, stock, is_unique) values
+     ('pr-crabe', $1, 'Crabe', 75, 5, false), ('pr-tortue', $1, 'Tortue', 70, 5, false),
+     ('pr-colibri', $2, 'Colibri', 85, 5, false), ('pr-libre', null, 'Libre', 100, 5, false)
+     returning slug, id`, [marins, oiseaux])).map(r => [r.slug, r.id]));
+  await q(`insert into promotions (name, percent, scope) values ('Boutique', 10, 'boutique')`);
+  await q(`insert into promotions (name, percent, scope, category_ids) values ('Marins', 20, 'categories', array[$1]::uuid[])`, [marins]);
+  await q(`insert into promotions (name, percent, scope, product_ids, ends_at) values ('Crabe', 30, 'produits', array[$1]::uuid[], now() + interval '2 days')`, [ids["pr-crabe"]]);
+  await q(`insert into promotions (name, percent, scope, product_ids, is_active) values ('En pause', 70, 'produits', array[$1]::uuid[], false)`, [ids["pr-tortue"]]);
+  await q(`insert into promotions (name, percent, scope, product_ids, starts_at) values ('Future', 60, 'produits', array[$1]::uuid[], now() + interval '1 day')`, [ids["pr-tortue"]]);
+  await expectErr(() => q(`insert into promotions (name, percent, scope) values ('Trop', 80, 'boutique')`), /check/, "promo : 80 % refusé (max 70 %)");
+  await expectErr(() => q(`insert into promotions (name, percent, scope) values ('Trop peu', 5, 'boutique')`), /check/, "promo : 5 % refusé (min 10 %)");
+  return { ...ids, marins };
+});
+await as("anon", null, async () => {
+  const rows = Object.fromEntries((await q(`select p.slug, promo_percent(p) pct, promo_price(p) price, promo_ends_at(p) ends
+      from products p where p.slug like 'pr-%'`)).map(r => [r.slug, r]));
+  ok(rows["pr-crabe"].pct === 30 && Number(rows["pr-crabe"].price) === 53 && rows["pr-crabe"].ends !== null,
+     "promo broche > catégorie : crabe −30 %, 75 → 52,5 arrondi à 53 DT, avec date de fin");
+  ok(rows["pr-tortue"].pct === 20 && Number(rows["pr-tortue"].price) === 56, "promo en pause ou future ignorée : tortue −20 % (catégorie)");
+  ok(rows["pr-colibri"].pct === 10 && Number(rows["pr-colibri"].price) === 77, "promo boutique : colibri −10 %, 85 → 76,5 → 77 DT");
+  ok((await q(`select * from promotions`)).length === 0, "visiteur : ne voit pas la liste des promotions");
+});
+await as("authenticated", ADMIN, async () => { await q(`update promotions set is_active = false where scope = 'boutique'`); });
+await as("anon", null, async () => {
+  const libre = (await q(`select promo_percent(p) pct from products p where slug='pr-libre'`))[0];
+  ok(libre.pct === null, "sans promo active : aucun pourcentage");
+  let v = (await q(`select validate_promo('AID10', 153, 0) r`))[0].r;
+  ok(v.valid === false && v.reason === "promo_only", "code promo refusé si toutes les broches sont en promo");
+  v = (await q(`select validate_promo('AID10', 253, 100) r`))[0].r;
+  ok(v.valid === true && Number(v.discount) === 10, "code promo calculé seulement sur les broches sans promo (10 % de 100)");
+  const o = (await q(`select create_order($1::jsonb) o`, [JSON.stringify({
+    customer_name: "Sana", customer_phone: "22444555", governorate: "sfax", address: "Route de Tunis km 3",
+    promo_code: "AID10", items: [{ product_id: promo["pr-crabe"], quantity: 2 }, { product_id: promo["pr-libre"], quantity: 1 }] })]))[0].o;
+  ok(Number(o.subtotal) === 206 && Number(o.discount) === 10, "commande : crabe 2 × 53 + libre 100 = 206, code −10 (sur libre seulement) → " + JSON.stringify(o));
+  return o.number;
+});
+await as("authenticated", ADMIN, async () => {
+  const lines = await q(`select product_name, unit_price, promo_percent from order_items oi join orders o on o.id = oi.order_id
+                         where o.customer_name = 'Sana' order by product_name`);
+  ok(Number(lines[0].unit_price) === 53 && lines[0].promo_percent === 30 && lines[1].promo_percent === null,
+     "commande : prix promo et pourcentage gardés sur la ligne");
+});
 console.log(process.exitCode ? "\nDES TESTS ONT ÉCHOUÉ" : "\nTous les tests sont passés.");

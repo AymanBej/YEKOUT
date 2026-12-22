@@ -35,6 +35,11 @@ const NAV = [
     icon: "M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z",
   },
   {
+    href: "promotions/",
+    label: "Promotions",
+    icon: "M19 5L5 19M7.5 9a1.5 1.5 0 100-3 1.5 1.5 0 000 3zm9 9a1.5 1.5 0 100-3 1.5 1.5 0 000 3z",
+  },
+  {
     href: "codes-promo/",
     label: "Codes promo",
     icon: "M4 12V5h7l9 9-7 7-9-9zM8 8.5h.01",

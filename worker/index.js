@@ -88,12 +88,17 @@ async function supa(env, path) {
 }
 
 async function getProduct(env, slug) {
-  const rows = await supa(
-    env,
-    "products?select=slug,name_fr,name_en,name_ar,description_fr,description_en,description_ar,price,stock,status,product_photos(storage_path,position)" +
-      `&slug=eq.${encodeURIComponent(slug)}&status=neq.masque&price=gt.0&limit=1`,
-  );
-  return rows[0] || null;
+  const base = "products?select=slug,name_fr,name_en,name_ar,description_fr,description_en,description_ar,price,stock,status,product_photos(storage_path,position)";
+  const filter = `&slug=eq.${encodeURIComponent(slug)}&status=neq.masque&price=gt.0&limit=1`;
+  let rows;
+  try {
+    rows = await supa(env, base + ",promo_percent,promo_price" + filter); // prix promotionnel (migration 007)
+  } catch {
+    rows = await supa(env, base + filter);
+  }
+  const p = rows[0] || null;
+  if (p && p.promo_price != null) p.price = p.promo_price; // le prix affiché et partagé est le prix réduit
+  return p;
 }
 
 async function getCategory(env, slug) {
@@ -114,7 +119,8 @@ function productRewriter(rw, p, locale, url, env) {
   const title = `${name} · ${SUFFIX[locale]}`;
   const price = Number(p.price);
   const priceText = new Intl.NumberFormat("fr-TN", { maximumFractionDigits: 3 }).format(price) + (locale === "ar" ? " د.ت" : locale === "en" ? " TND" : " DT");
-  const description = clip(`${priceText} · ${UNIQUE[locale]}. ${pick(p, "description", locale)}`.trim(), 200);
+  const promoText = p.promo_percent ? `-${p.promo_percent}% · ` : "";
+  const description = clip(`${promoText}${priceText} · ${UNIQUE[locale]}. ${pick(p, "description", locale)}`.trim(), 200);
   const photos = [...(p.product_photos || [])].sort((a, b) => a.position - b.position).map((x) => photoUrl(env, x.storage_path));
   const pageUrl = `${url.origin}/${locale}/produit/?p=${encodeURIComponent(p.slug)}`;
   const available = p.status === "disponible" && p.stock > 0;

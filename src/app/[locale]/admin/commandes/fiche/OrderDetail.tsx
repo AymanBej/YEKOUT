@@ -361,6 +361,9 @@ function Detail({ locale }: { locale: Locale }) {
                       )}
                       <p className="text-sm text-yk-secondaire">
                         {i.quantity} × {formatPrice(i.unit_price)}
+                        {i.promo_percent ? (
+                          <span className="ms-2 rounded-full bg-[#b03a5b]/10 px-2 py-0.5 text-xs font-semibold text-[#b03a5b]">promo −{i.promo_percent} %</span>
+                        ) : null}
                       </p>
                     </div>
                     <span className="shrink-0 font-semibold">{formatPrice(i.line_total)}</span>

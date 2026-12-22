@@ -150,6 +150,8 @@ export type OrderItem = {
   product_id: string | null;
   product_name: string;
   unit_price: number;
+  /** Promotion appliquée au moment de la commande (−10 à −70 %), sinon null */
+  promo_percent?: number | null;
   quantity: number;
   line_total: number;
 };

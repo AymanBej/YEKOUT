@@ -7,6 +7,10 @@ import type { Locale } from "@/lib/i18n";
 import { canOrder, fetchCategories, fetchProducts, tr, type ShopCategory, type ShopProduct } from "@/lib/shop";
 import { getShopText } from "@/lib/shopText";
 import { isSupabaseConfigured } from "@/lib/supabase";
+import { getPromoText } from "@/lib/promoText";
+
+/** Filtre spécial « Promos » (adresse : /collection/?c=promos) */
+const PROMOS = "promos";
 
 type Sort = "new" | "asc" | "desc";
 
@@ -48,7 +52,7 @@ export function CollectionView({ locale }: { locale: Locale }) {
     const q = search.trim().toLowerCase();
     const filtered = (products ?? []).filter(
       (p) =>
-        (!cat || p.category_id === cat.id) &&
+        (category === PROMOS ? p.promo_percent !== null && canOrder(p) : !cat || p.category_id === cat.id) &&
         (!q || [p.name_fr, p.name_en, p.name_ar, p.description_fr].some((v) => v?.toLowerCase().includes(q))),
     );
     // Disponibles d'abord, puis le tri choisi
@@ -60,6 +64,8 @@ export function CollectionView({ locale }: { locale: Locale }) {
       return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
     });
   }, [products, categories, category, search, sort]);
+
+  const hasPromos = (products ?? []).some((p) => p.promo_percent !== null && canOrder(p));
 
   const chip = (active: boolean) =>
     `shrink-0 min-h-10 rounded-full px-4 text-sm font-medium transition-colors ${
@@ -88,6 +94,18 @@ export function CollectionView({ locale }: { locale: Locale }) {
           <button type="button" onClick={() => pickCategory("")} aria-pressed={!category} className={chip(!category)}>
             {t.catalog.all}
           </button>
+          {(hasPromos || category === PROMOS) && (
+            <button
+              type="button"
+              onClick={() => pickCategory(PROMOS)}
+              aria-pressed={category === PROMOS}
+              className={`shrink-0 min-h-10 rounded-full px-4 text-sm font-semibold transition-colors ${
+                category === PROMOS ? "bg-[#b03a5b] text-white" : "border border-[#b03a5b]/40 bg-white text-[#b03a5b] hover:bg-[#b03a5b]/5"
+              }`}
+            >
+              % {getPromoText(locale).filter}
+            </button>
+          )}
           {usedCategories.map((c) => (
             <button key={c.id} type="button" onClick={() => pickCategory(c.slug)} aria-pressed={category === c.slug} className={chip(category === c.slug)}>
               {tr(c, "name", locale)}
@@ -109,7 +127,7 @@ export function CollectionView({ locale }: { locale: Locale }) {
       </div>
 
       {products && list.length === 0 ? (
-        <p className="mt-16 text-center text-yk-secondaire">{t.catalog.empty}</p>
+        <p className="mt-16 text-center text-yk-secondaire">{category === PROMOS ? getPromoText(locale).emptyPromos : t.catalog.empty}</p>
       ) : (
         <div className="mt-3 grid grid-cols-2 gap-3.5 md:grid-cols-3 md:gap-6 lg:grid-cols-4">
           {products

@@ -1,9 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { canOrder, isNew, money, productHref, tr, type ShopProduct } from "@/lib/shop";
 import { getShopText } from "@/lib/shopText";
 import type { Locale } from "@/lib/i18n";
+import { timeLeft } from "@/lib/promotions";
+import { pctLabel } from "@/lib/promoText";
 
 // ---------------------------------------------------------------------
 // Petites briques visuelles partagées par les pages boutique
@@ -122,11 +124,12 @@ export function FadeImage({
   );
 }
 
-export function Badge({ children, tone = "light" }: { children: React.ReactNode; tone?: "light" | "dark" | "accent" }) {
+export function Badge({ children, tone = "light" }: { children: React.ReactNode; tone?: "light" | "dark" | "accent" | "promo" }) {
   const styles = {
     light: "bg-white/95 text-yk-nuit",
     dark: "bg-yk-nuit text-white",
     accent: "bg-yk-principal text-white",
+    promo: "bg-[#b03a5b] text-white", // rubis : la couleur des promotions
   };
   return <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold tracking-wide ${styles[tone]}`}>{children}</span>;
 }
@@ -149,7 +152,8 @@ export function ProductCard({ product, locale, eager = false }: { product: ShopP
         />
         <div className="absolute start-2.5 top-2.5 flex flex-wrap gap-1.5">
           {!available && <Badge tone="dark">{t.badge.soldOut}</Badge>}
-          {available && product.compare_at_price && product.compare_at_price > product.price && <Badge tone="accent">{t.badge.promo}</Badge>}
+          {available && product.promo_percent !== null && <Badge tone="promo">{pctLabel(product.promo_percent, locale)}</Badge>}
+          {available && product.promo_percent === null && product.compare_at_price && product.compare_at_price > product.price && <Badge tone="promo">{t.badge.promo}</Badge>}
           {available && isNew(product) && !product.compare_at_price && <Badge tone="accent">{t.badge.isNew}</Badge>}
           {available && product.is_unique && <Badge>{t.badge.unique}</Badge>}
         </div>
@@ -157,11 +161,14 @@ export function ProductCard({ product, locale, eager = false }: { product: ShopP
       <div className={`px-3 pb-3.5 pt-2.5 ${available ? "" : "opacity-75"}`}>
         <h3 className="line-clamp-2 text-[15px] font-medium leading-snug">{name}</h3>
         <p className="mt-1 flex items-baseline gap-2">
-          <span className="font-semibold text-yk-principal">{money(product.price, locale)}</span>
+          <span className={`font-semibold ${product.compare_at_price && product.compare_at_price > product.price ? "text-[#b03a5b]" : "text-yk-principal"}`}>
+            {money(product.price, locale)}
+          </span>
           {product.compare_at_price && product.compare_at_price > product.price && (
             <span className="text-sm text-yk-secondaire line-through">{money(product.compare_at_price, locale)}</span>
           )}
         </p>
+        {available && <Countdown endsAt={product.promo_ends_at} locale={locale} className="mt-1 text-xs" />}
       </div>
     </a>
   );
@@ -188,5 +195,27 @@ export function SectionTitle({ kicker, title, action }: { kicker: string; title:
       </div>
       {action}
     </div>
+  );
+}
+
+/** « Plus que 2 jours » : temps restant d'une promotion, mis à jour chaque minute. */
+export function Countdown({ endsAt, locale, className = "" }: { endsAt: string | null; locale: Locale; className?: string }) {
+  const [now, setNow] = useState<number | null>(null);
+  useEffect(() => {
+    if (!endsAt) return;
+    setNow(Date.now());
+    const id = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(id);
+  }, [endsAt]);
+  const text = now === null ? null : timeLeft(endsAt, locale, now);
+  if (!text) return null;
+  return (
+    <p className={`flex items-center gap-1 font-medium text-[#b03a5b] ${className}`}>
+      <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+        <circle cx="12" cy="13" r="8" />
+        <path d="M12 9v4l2.5 2.5M9 2h6" strokeLinecap="round" />
+      </svg>
+      {text}
+    </p>
   );
 }

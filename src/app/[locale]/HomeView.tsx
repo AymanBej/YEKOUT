@@ -1,5 +1,6 @@
 "use client";
 
+import { getPromoText } from "@/lib/promoText";
 import { useEffect, useMemo, useState } from "react";
 import { useShop } from "@/components/shop/ShopProvider";
 import { FadeImage, Icon, ProductCard, ProductCardSkeleton, SectionTitle } from "@/components/shop/ui";
@@ -39,6 +40,17 @@ export function HomeView({ locale }: { locale: Locale }) {
     list.sort((a, b) => Number(b.is_featured) - Number(a.is_featured) || Number(canOrder(b)) - Number(canOrder(a)));
     return list.slice(0, 8);
   }, [products]);
+
+  // Promotions en cours : les plus fortes réductions d'abord
+  const onSale = useMemo(
+    () =>
+      (products ?? [])
+        .filter((p) => p.promo_percent !== null && canOrder(p))
+        .sort((a, b) => (b.promo_percent ?? 0) - (a.promo_percent ?? 0))
+        .slice(0, 8),
+    [products],
+  );
+  const pt = getPromoText(locale);
 
   // Univers : seulement les catégories qui ont des produits, illustrées par leur 1ʳᵉ photo
   const universes = useMemo(
@@ -86,6 +98,28 @@ export function HomeView({ locale }: { locale: Locale }) {
           </div>
         ))}
       </section>
+
+      {/* En promotion (seulement s'il y a des promotions en cours) */}
+      {onSale.length > 0 && (
+        <section className="pt-10 md:px-4 md:pt-16">
+          <div className="flex items-end justify-between gap-4 px-4 md:px-0">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#b03a5b]">{pt.homeKicker}</p>
+              <h2 className="font-titre mt-1 text-3xl font-semibold sm:text-4xl">{pt.homeTitle}</h2>
+            </div>
+            <a href={collectionHref(locale, "promos")} className="shrink-0 pb-1 text-sm font-semibold text-[#b03a5b]">
+              {pt.seeAll}
+            </a>
+          </div>
+          <div className="mt-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] md:grid md:grid-cols-4 md:gap-6 md:overflow-visible md:px-0">
+            {onSale.map((p, i) => (
+              <div key={p.id} className="w-[44%] shrink-0 snap-start md:w-auto">
+                <ProductCard product={p} locale={locale} eager={i < 2} />
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Univers */}
       {universes.length > 0 && (

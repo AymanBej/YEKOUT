@@ -33,7 +33,7 @@ clé de site Turnstile — dans Cloudflare (variables de build) et `wrangler.jso
 Dans l'ordre :
 
 1. **Supabase — base**
-   - SQL Editor : `supabase/schema.sql`, puis les migrations `002` → `006` dans l'ordre.
+   - SQL Editor : `supabase/schema.sql`, puis les migrations `002` → `007` dans l'ordre.
    - Authentication → Users → créer le compte admin, puis suivre le `README.md` (partie 2)
      pour lui donner le rôle admin.
    - Authentication → Sign In / Providers : **désactiver les inscriptions publiques**.
@@ -66,6 +66,7 @@ Dans l'ordre :
 | Voir et traiter les commandes, imprimer un bon | Admin → **Commandes** |
 | Répondre aux demandes sur mesure | Admin → **Sur mesure** |
 | Publier un avis client | Admin → **Avis** |
+| Mettre des broches en promotion (−10 % à −70 %) | Admin → **Promotions** |
 | Créer un code promo | Admin → **Codes promo** |
 | Changer WhatsApp, frais de livraison, emails d'alerte | Admin → **Paramètres** |
 | Modifier les textes À propos / Livraison / FAQ / Confidentialité | `src/lib/infoText.ts` (3 langues) |

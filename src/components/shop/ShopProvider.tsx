@@ -19,12 +19,16 @@ export type CartLine = {
   is_unique: boolean;
   stock: number;
   quantity: number;
+  /** Prix normal quand la broche est en promotion (sinon absent) : prix barré + code promo non cumulable. */
+  regular?: number | null;
 };
 
 type ShopContext = {
   lines: CartLine[];
   count: number;
   subtotal: number;
+  /** Part du panier sans promotion : seule base des codes promo. */
+  eligibleSubtotal: number;
   add: (p: ShopProduct, quantity?: number) => void;
   setQuantity: (productId: string, quantity: number) => void;
   remove: (productId: string) => void;
@@ -36,6 +40,9 @@ type ShopContext = {
   settings: PublicSettings | null;
   justAdded: number; // change à chaque ajout (petite animation du panier)
 };
+
+/** Prix normal d'une broche en promotion (null si pas de promotion en cours). */
+export const regularOf = (p: ShopProduct): number | null => (p.promo_percent !== null ? p.compare_at_price : null);
 
 const Ctx = createContext<ShopContext | null>(null);
 const STORAGE_KEY = "yk-cart-v1";
@@ -78,7 +85,7 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
       const existing = current.find((l) => l.productId === p.id);
       if (existing) {
         return current.map((l) =>
-          l.productId === p.id ? { ...l, quantity: Math.min(max, l.quantity + quantity), price: p.price, stock: p.stock } : l,
+          l.productId === p.id ? { ...l, quantity: Math.min(max, l.quantity + quantity), price: p.price, regular: regularOf(p), stock: p.stock } : l,
         );
       }
       return [
@@ -90,6 +97,7 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
           name_en: p.name_en,
           name_ar: p.name_ar,
           price: p.price,
+          regular: regularOf(p),
           photo: p.photos[0] ?? null,
           is_unique: p.is_unique,
           stock: p.stock,
@@ -117,6 +125,7 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
       lines,
       count: lines.reduce((n, l) => n + l.quantity, 0),
       subtotal: lines.reduce((n, l) => n + l.price * l.quantity, 0),
+      eligibleSubtotal: lines.reduce((n, l) => n + (l.regular ? 0 : l.price * l.quantity), 0),
       add,
       setQuantity,
       remove,
