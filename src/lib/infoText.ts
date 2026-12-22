@@ -29,7 +29,7 @@ type Texts = {
   notFound: { title: string; text: string; home: string; collection: string };
 };
 
-const EMAIL = "yekout.mimi@gmail.com";
+const EMAIL = "contact@yekout.tn";
 
 const fr: Texts = {
   nav: {
